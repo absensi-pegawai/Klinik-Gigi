@@ -218,7 +218,7 @@
     // Isi DEFAULT_API_URL dengan URL /exec hasil deploy Kode.gs jika ingin
     // langsung terhubung permanen tanpa input lewat tombol di header.
     // =========================================================================
-    const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycby1bmqT3No7hn8s3Vg_cPaGzYxE6mTF7FEIiz1i2zNgvdm7rzNckH7MrR6ipcpAKpAW/exec';
+    const DEFAULT_API_URL = '';
     const API_STORAGE_KEY = 'dentacare_gas_api_url';
 
     function getApiUrl() {
@@ -731,12 +731,12 @@
     }
 
     function calcVisitTotals(v) {
-      const dentalTotal = (v.treatments || []).reduce((s, t) => s + (t.price || 0), 0);
+      const dentalTotal = (v.treatments || []).reduce((s, t) => s + (Number(t.price) || 0), 0);
       const labTotal = (v.labResults || []).reduce((s, r) => {
         const lm = getLab(r.labId);
-        return s + (lm ? lm.price : 0);
+        return s + (lm ? (Number(lm.price) || 0) : 0);
       }, 0);
-      const medTotal = (v.medicines || []).reduce((s, m) => s + ((m.price || 0) * (m.qty || 1)), 0);
+      const medTotal = (v.medicines || []).reduce((s, m) => s + ((Number(m.price) || 0) * (Number(m.qty) || 1)), 0);
       return { dentalTotal, labTotal, medTotal, grandTotal: dentalTotal + labTotal + medTotal };
     }
 
@@ -1887,14 +1887,16 @@
 
               <!-- Tambah Tindakan & Resep -->
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+                <div class="min-w-0 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
                   <h3 class="text-sm font-bold text-slate-900">Tindakan Gigi</h3>
-                  <div class="flex flex-col sm:flex-row gap-2">
-                    <select id="add-srv-id" class="flex-1 text-xs border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
+                  <div class="space-y-2">
+                    <select id="add-srv-id" class="w-full min-w-0 text-xs border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
                       ${SERVICE_MASTER.map(s => `<option value="${s.id}">${s.name} — ${rp(s.price)}</option>`).join('')}
                     </select>
-                    <input id="add-srv-tooth" placeholder="Gigi (46)" class="sm:w-20 text-xs border border-slate-200 rounded-lg px-2.5 py-2" />
-                    <button type="button" onclick="addTreatment('${visit.id}')" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold px-3 py-2 rounded-lg shrink-0">+ Tambah</button>
+                    <div class="flex gap-2">
+                      <input id="add-srv-tooth" placeholder="Gigi (46)" class="flex-1 min-w-0 text-xs border border-slate-200 rounded-lg px-2.5 py-2" />
+                      <button type="button" onclick="addTreatment('${visit.id}')" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold px-4 py-2 rounded-lg shrink-0">+ Tambah</button>
+                    </div>
                   </div>
                   <div class="divide-y divide-slate-100 text-xs">
                     ${visit.treatments.map((t, idx) => `
@@ -1908,13 +1910,13 @@
                   </div>
                 </div>
 
-                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+                <div class="min-w-0 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
                   <h3 class="text-sm font-bold text-slate-900">Resep / Obat Tambahan</h3>
-                  <div class="flex gap-2">
-                    <select id="add-med-id" class="flex-1 text-xs border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
+                  <div class="space-y-2">
+                    <select id="add-med-id" class="w-full min-w-0 text-xs border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
                       ${MEDICINE_MASTER.map(m => `<option value="${m.id}">${m.name} — ${rp(m.price)}</option>`).join('')}
                     </select>
-                    <button type="button" onclick="addMedicine('${visit.id}')" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3 py-2 rounded-lg shrink-0">+ Obat</button>
+                    <button type="button" onclick="addMedicine('${visit.id}')" class="w-full bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3 py-2 rounded-lg">+ Obat</button>
                   </div>
                   <div class="divide-y divide-slate-100 text-xs">
                     ${visit.medicines.map((m, idx) => `
