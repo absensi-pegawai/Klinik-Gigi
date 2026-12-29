@@ -218,7 +218,7 @@
     // Isi DEFAULT_API_URL dengan URL /exec hasil deploy Kode.gs jika ingin
     // langsung terhubung permanen tanpa input lewat tombol di header.
     // =========================================================================
-    const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycby1bmqT3No7hn8s3Vg_cPaGzYxE6mTF7FEIiz1i2zNgvdm7rzNckH7MrR6ipcpAKpAW/exec';
+    const DEFAULT_API_URL = '';
     const API_STORAGE_KEY = 'dentacare_gas_api_url';
 
     function getApiUrl() {
@@ -2016,34 +2016,37 @@
         showToast('Tambahkan minimal 1 tindakan, lab, atau obat terlebih dahulu.', 'warning');
         return;
       }
-      // Auto-deduct BHP tindakan & stok obat
+      // Auto-deduct BHP tindakan & stok obat (hanya sekali saat pertama kali masuk Kasir)
+      const prevStatus = v.status;
       let deducted = 0;
       const deds = [];
-      v.treatments.forEach(t => {
-        const srv = SERVICE_MASTER.find(s => s.id === t.id);
-        if (srv?.uses?.length) {
-          srv.uses.forEach(u => {
-            const inv = state.inventory.find(i => i.id === u.invId);
-            if (inv && inv.qty > 0) { inv.qty = Math.max(0, inv.qty - u.qty); deducted += u.qty; }
-            deds.push({ invId: u.invId, qty: u.qty, reason: 'Tindakan ' + v.id });
-          });
-        }
-      });
-      (v.medicines || []).forEach(m => {
-        const med = MEDICINE_MASTER.find(x => x.id === m.id);
-        if (med && med.invId) {
-          const mq = Number(m.qty) || 1;
-          const inv = state.inventory.find(i => i.id === med.invId);
-          if (inv && inv.qty > 0) { inv.qty = Math.max(0, inv.qty - mq); deducted += mq; }
-          deds.push({ invId: med.invId, qty: mq, reason: 'Obat ' + v.id });
-        }
-      });
-      v.status = 'kasir';
+      if (prevStatus !== 'kasir' && prevStatus !== 'selesai') {
+        v.treatments.forEach(t => {
+          const srv = SERVICE_MASTER.find(s => s.id === t.id);
+          if (srv?.uses?.length) {
+            srv.uses.forEach(u => {
+              const inv = state.inventory.find(i => i.id === u.invId);
+              if (inv && inv.qty > 0) { inv.qty = Math.max(0, inv.qty - u.qty); deducted += u.qty; }
+              deds.push({ invId: u.invId, qty: u.qty, reason: 'Tindakan ' + v.id });
+            });
+          }
+        });
+        (v.medicines || []).forEach(m => {
+          const med = MEDICINE_MASTER.find(x => x.id === m.id);
+          if (med && med.invId) {
+            const mq = Number(m.qty) || 1;
+            const inv = state.inventory.find(i => i.id === med.invId);
+            if (inv && inv.qty > 0) { inv.qty = Math.max(0, inv.qty - mq); deducted += mq; }
+            deds.push({ invId: med.invId, qty: mq, reason: 'Obat ' + v.id });
+          }
+        });
+      }
+      v.status = prevStatus === 'selesai' ? 'selesai' : 'kasir';
       state.selectedVisitForCashier = v.id;
       renderSidebar();
       renderView();
       apiPost('saveDental', { visitId: v.id, odontogram: v.odontogram, treatments: v.treatments, medicines: v.medicines, doctorNote: v.doctorNote, deductions: deds, actor: (state.currentUser ? state.currentUser.name : ROLE_META[state.currentRole].name) });
-      showToast(`Tagihan dikirim ke Kasir.${deducted > 0 ? ` ${deducted} item BHP/obat otomatis terpotong dari stok.` : ''}`, 'success');
+      showToast(`Tagihan ${prevStatus === 'kasir' ? 'diperbarui di' : 'dikirim ke'} Kasir.${deducted > 0 ? ` ${deducted} item BHP/obat otomatis terpotong dari stok.` : ''}`, 'success');
     }
 
     // =========================================================================
@@ -2865,6 +2868,16 @@
     function toggleUserActive(id) {
       const u = state.users.find(x => x.id === id);
       if (!u) return;
+      if (u.active) {
+        if (state.currentUser && state.currentUser.id === id) {
+          showToast('Tidak dapat menonaktifkan akun yang sedang Anda gunakan.', 'warning');
+          return;
+        }
+        if (u.role === 'owner' && state.users.filter(x => x.id !== id && x.role === 'owner' && x.active).length === 0) {
+          showToast('Tidak dapat menonaktifkan satu-satunya akun Owner aktif.', 'warning');
+          return;
+        }
+      }
       u.active = !u.active;
       renderView();
       apiPost('toggleUserActive', { userId: id });
@@ -2926,6 +2939,11 @@
       const tr = getTierRules();
       if (state.users.filter(u => u.active).length >= tr.maxUsers) {
         showToast('Paket ' + tr.label + ' maksimal ' + tr.maxUsers + ' akun aktif. Upgrade ke Professional.', 'warning');
+        return;
+      }
+      const newUname = (document.getElementById('usr-username').value.trim() || 'user').toLowerCase();
+      if (state.users.some(x => (x.username || '').toLowerCase() === newUname)) {
+        showToast('Username "' + newUname + '" sudah digunakan akun lain.', 'warning');
         return;
       }
       state.users.push({
