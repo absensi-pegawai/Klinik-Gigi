@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Katalog Paket Harga — DentaCare Aplikasi Klinik Gigi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      line-height: 1.5;
+      padding: 24px 16px 48px;
+    }
+    .page { max-width: 1040px; margin: 0 auto; }
+    .hero {
+      background: linear-gradient(135deg, #0f766e 0%, #0d9488 60%, #14b8a6 100%);
+      color: #fff;
+      border-radius: 24px;
+      padding: 36px 28px;
+      text-align: center;
+      box-shadow: 0 20px 40px rgba(13, 148, 136, 0.18);
+      margin-bottom: 28px;
+    }
+    .logo {
+      width: 56px; height: 56px; border-radius: 16px;
+      background: rgba(255,255,255,0.18);
+      display: inline-flex; align-items: center; justify-content: center;
+      margin-bottom: 14px;
+    }
+    .badge {
+      display: inline-block; font-size: 11px; font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      background: rgba(255,255,255,0.18); padding: 4px 12px;
+      border-radius: 999px; margin-bottom: 10px;
+    }
+    .hero h1 { font-size: clamp(24px, 4vw, 34px); font-weight: 800; letter-spacing: -0.02em; }
+    .hero p { font-size: 14px; color: #ccfbf1; max-width: 620px; margin: 10px auto 0; }
+    .highlights {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;
+      margin-top: 18px;
+    }
+    .pill {
+      font-size: 12px; font-weight: 600; background: #fff; color: #0f766e;
+      padding: 6px 14px; border-radius: 999px;
+    }
+    .grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px;
+      margin-bottom: 28px;
+    }
+    @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: #fff; border: 1px solid #e2e8f0; border-radius: 20px;
+      padding: 26px 22px; display: flex; flex-direction: column;
+      box-shadow: 0 4px 16px rgba(15,23,42,0.04); position: relative;
+    }
+    .card.popular {
+      border: 2px solid #0d9488;
+      box-shadow: 0 14px 32px rgba(13,148,136,0.16);
+    }
+    .pop-tag {
+      position: absolute; top: -12px; left: 50%; transform: translateX(-50%);
+      background: #0d9488; color: #fff; font-size: 10px; font-weight: 800;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      padding: 4px 12px; border-radius: 999px; white-space: nowrap;
+    }
+    .tier-name { font-size: 13px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #0f766e; }
+    .tier-desc { font-size: 12px; color: #64748b; margin-top: 4px; }
+    .price-box { margin: 18px 0; padding: 14px; background: #f8fafc; border-radius: 14px; border: 1px solid #e2e8f0; }
+    .price-main { font-size: 26px; font-weight: 800; color: #0f172a; letter-spacing: -0.02em; }
+    .price-note { font-size: 11px; color: #64748b; font-weight: 500; }
+    .price-alt { font-size: 12px; color: #0f766e; font-weight: 600; margin-top: 6px; padding-top: 6px; border-top: 1px dashed #cbd5e1; }
+    ul.features { list-style: none; space-y: 8px; flex: 1; margin-bottom: 18px; }
+    ul.features li { font-size: 12.5px; color: #334155; padding: 5px 0 5px 22px; position: relative; }
+    ul.features li::before {
+      content: "✓"; position: absolute; left: 0; top: 5px;
+      color: #0d9488; font-weight: 800;
+    }
+    ul.features li.muted { color: #94a3b8; text-decoration: line-through; }
+    ul.features li.muted::before { content: "–"; color: #cbd5e1; }
+    .card-foot {
+      font-size: 11.5px; font-weight: 600; text-align: center;
+      padding: 10px; border-radius: 12px; background: #f0fdfa; color: #0f766e;
+      border: 1px solid #99f6e4;
+    }
+    .card.popular .card-foot { background: #0d9488; color: #fff; border-color: #0d9488; }
+    .panel {
+      background: #fff; border: 1px solid #e2e8f0; border-radius: 20px;
+      padding: 24px; margin-bottom: 20px;
+      box-shadow: 0 4px 16px rgba(15,23,42,0.03);
+    }
+    .panel h2 { font-size: 16px; font-weight: 800; margin-bottom: 12px; color: #0f172a; }
+    .notes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; font-size: 12.5px; color: #475569; }
+    @media (max-width: 700px) { .notes { grid-template-columns: 1fr; } }
+    .note-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; }
+    .note-box strong { color: #0f172a; display: block; margin-bottom: 4px; font-size: 13px; }
+    .cta {
+      background: #0f172a; color: #fff; border-radius: 20px; padding: 26px 24px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .cta h3 { font-size: 18px; font-weight: 800; }
+    .cta p { font-size: 13px; color: #cbd5e1; margin-top: 4px; }
+    .cta-box {
+      background: #14b8a6; color: #0f172a; font-weight: 800; font-size: 13px;
+      padding: 12px 20px; border-radius: 12px; white-space: nowrap;
+    }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .card, .panel, .hero, .cta { box-shadow: none !important; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="hero">
+      <div class="logo">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white" width="32" height="32"><path d="M7.5 2.5C5 2.5 3.5 4.4 3.5 7.2c0 2.1.8 3.8 1.5 5.6.7 1.8 1 4.1 1.4 6.2.2 1.2.9 2.5 2 2.5 1 0 1.4-1.2 1.8-2.6.4-1.4.8-2.9 1.8-2.9s1.4 1.5 1.8 2.9c.4 1.4.8 2.6 1.8 2.6 1.1 0 1.8-1.3 2-2.5.4-2.1.7-4.4 1.4-6.2.7-1.8 1.5-3.5 1.5-5.6 0-2.8-1.5-4.7-4-4.7-1.7 0-3 .9-4.5.9s-2.8-.9-4.5-.9Z"/></svg>
+      </div>
+      <div class="badge">Katalog Paket Harga 2026</div>
+      <h1>DentaCare — Aplikasi Manajemen Klinik Gigi</h1>
+      <p>Solusi digital lengkap untuk pendaftaran pasien, pemeriksaan tensi &amp; lab kimia darah, odontogram FDI, kasir struk thermal, hingga kontrol stok bahan. Ringan di HP &amp; laptop, tanpa biaya server bulanan.</p>
+      <div class="highlights">
+        <span class="pill">Data Milik Sendiri (Google Drive Klien)</span>
+        <span class="pill">Responsif HP &amp; Laptop + PWA</span>
+        <span class="pill">Cetak Struk Thermal &amp; Kirim WA</span>
+      </div>
+    </header>
+
+    <section class="grid">
+      <!-- BASIC -->
+      <article class="card">
+        <div class="tier-name">Basic</div>
+        <div class="tier-desc">Cocok untuk praktik dokter gigi mandiri &amp; klinik baru mulai.</div>
+        <div class="price-box">
+          <div class="price-main">Rp1.500.000</div>
+          <div class="price-note">Beli putus (sekali bayar)</div>
+          <div class="price-alt">Atau sewa Rp900.000 / tahun</div>
+        </div>
+        <ul class="features">
+          <li>Maksimal 3 akun staf (login aman &amp; RBAC)</li>
+          <li>Pendaftaran pasien baru / lama (<em>autocomplete</em>)</li>
+          <li>Riwayat kunjungan terpisah (tanpa tertimpa)</li>
+          <li>Keluhan utama &amp; cek tensi (TTV) otomatis</li>
+          <li>Kasir, buka/tutup shift, struk thermal &amp; WA</li>
+          <li>White-label (nama, alamat &amp; footer klinik)</li>
+          <li class="muted">Odontogram FDI (11–48)</li>
+          <li class="muted">Lab Kimia Darah &amp; cetak hasil</li>
+          <li class="muted">Stok bahan FEFO &amp; peringatan ED</li>
+          <li class="muted">Impor CSV pasien &amp; ekspor laporan CSV</li>
+        </ul>
+        <a href="./index.html?tier=basic" style="text-decoration:none; display:block; margin-bottom:8px; text-align:center; font-size:12px; font-weight:700; padding:10px; border-radius:12px; background:#0f172a; color:#fff;">Coba Demo Basic →</a><div class="card-foot">Panduan Mandiri · Garansi Bug 1 Bulan</div>
+      </article>
+
+      <!-- PROFESSIONAL -->
+      <article class="card popular">
+        <div class="pop-tag">Paling Laris</div>
+        <div class="tier-name">Professional</div>
+        <div class="tier-desc">Cocok untuk klinik gigi pratama dengan dokter, perawat &amp; kasir.</div>
+        <div class="price-box">
+          <div class="price-main">Rp3.500.000</div>
+          <div class="price-note">Beli putus (rentang Rp3–4 juta)</div>
+          <div class="price-alt">Atau sewa Rp1.500.000 – Rp1.800.000 / thn</div>
+        </div>
+        <ul class="features">
+          <li><strong>Akun staf tidak terbatas</strong> + matriks RBAC</li>
+          <li>Semua fitur paket <strong>Basic</strong></li>
+          <li><strong>Odontogram FDI interaktif (11–48)</strong></li>
+          <li><strong>Lab Kimia Darah</strong> (Normal/Tinggi/Rendah)</li>
+          <li><strong>Stok bahan &amp; obat FEFO</strong> (ED ≤ 90 hari)</li>
+          <li>Potong stok BHP otomatis per tindakan</li>
+          <li><strong>Master Tarif &amp; Lab CRUD</strong> dari aplikasi</li>
+          <li><strong>Impor CSV pasien &amp; ekspor laporan CSV</strong></li>
+          <li><strong>Mode Offline Queue</strong> &amp; sinkronisasi otomatis</li>
+          <li>PWA install prompt (bisa dipasang di HP)</li>
+        </ul>
+        <a href="./index.html?tier=professional" style="text-decoration:none; display:block; margin-bottom:8px; text-align:center; font-size:12px; font-weight:700; padding:10px; border-radius:12px; background:#0d9488; color:#fff;">Coba Demo Professional →</a><div class="card-foot">1× Training Online · Garansi Bug 6 Bulan</div>
+      </article>
+
+      <!-- ENTERPRISE -->
+      <article class="card">
+        <div class="tier-name">Enterprise</div>
+        <div class="tier-desc">Cocok untuk klinik besar, kustomisasi khusus &amp; pendampingan penuh.</div>
+        <div class="price-box">
+          <div class="price-main">Rp5.000.000+</div>
+          <div class="price-note">Sesuai kebutuhan kustomisasi</div>
+          <div class="price-alt">Tersedia kontrak maintenance tahunan</div>
+        </div>
+        <ul class="features">
+          <li>Semua fitur paket <strong>Professional</strong></li>
+          <li><strong>Build file <code>.apk</code> Android</strong> (PWABuilder)</li>
+          <li>Kustomisasi alur layanan &amp; format struk</li>
+          <li>Migrasi data pasien lama &amp; input stok awal</li>
+          <li>Setting printer thermal &amp; pendampingan staf</li>
+          <li>Jadwal backup rutin &amp; dukungan prioritas</li>
+          <li>Upgrade mudah ke arsitektur PostgreSQL*</li>
+        </ul>
+        <a href="./index.html?tier=enterprise" style="text-decoration:none; display:block; margin-bottom:8px; text-align:center; font-size:12px; font-weight:700; padding:10px; border-radius:12px; background:#0f172a; color:#fff;">Coba Demo Enterprise →</a><div class="card-foot">Support Prioritas · Garansi 1 Tahun</div>
+      </article>
+    </section>
+
+    <section class="panel">
+      <h2>Catatan Teknis &amp; Transparansi</h2>
+      <div class="notes">
+        <div class="note-box">
+          <strong>100% Data Milik Klinik</strong>
+          Seluruh database disimpan di akun Google Drive/Sheets milik klinik masing-masing (terisolasi per pembeli) tanpa risiko kebocoran antar klinik.
+        </div>
+        <div class="note-box">
+          <strong>Upgrade Paket Kapan Saja</strong>
+          Cukup ubah 1 pengaturan paket (<code>basic</code> → <code>professional</code> → <code>enterprise</code>) tanpa perlu install ulang atau migrasi data.
+        </div>
+        <div class="note-box">
+          <strong>Promo Early Bird (Opsional)</strong>
+          Untuk 3–5 klien pertama, Anda dapat membuka harga perkenalan mulai Rp1.250.000 (Basic) atau Rp2.500.000 (Professional) guna membangun testimoni.
+        </div>
+        <div class="note-box">
+          <strong>*Catatan Integrasi Regulasi</strong>
+          Versi Google Sheets berfokus pada operasional internal, kasir, lab sederhana &amp; stok. Untuk integrasi resmi <strong>SATUSEHAT</strong> atau multi-cabang terpusat, tersedia pengembangan terpisah berbasis PostgreSQL/Supabase.
+        </div>
+      </div>
+    </section>
+
+    <footer class="cta">
+      <div>
+        <h3>Siap Digitalisasi Klinik Gigi Anda?</h3>
+        <p>Jadwalkan demo langsung di HP &amp; laptop — instalasi cepat dalam 1 hari kerja.</p>
+      </div>
+      <a class="cta-box" style="text-decoration:none; display:inline-block;" href="https://wa.me/6289693400357?text=Halo%2C%20saya%20tertarik%20dengan%20aplikasi%20klinik%20gigi%20DentaCare.%20Bisa%20minta%20info%20demo%20dan%20paket%20harganya%3F" target="_blank" rel="noopener">Hubungi WA: 0896-9340-0357</a>
+    </footer>
+  </div>
+</body>
+</html>

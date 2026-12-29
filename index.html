@@ -1,0 +1,3029 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DentaCare — Aplikasi Manajemen Klinik Gigi</title>
+  <meta name="theme-color" content="#0d9488" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%230d9488'/%3E%3Cg transform='translate(28,28) scale(5.66)'%3E%3Cpath fill='white' d='M7.5 2.5C5 2.5 3.5 4.4 3.5 7.2c0 2.1.8 3.8 1.5 5.6.7 1.8 1 4.1 1.4 6.2.2 1.2.9 2.5 2 2.5 1 0 1.4-1.2 1.8-2.6.4-1.4.8-2.9 1.8-2.9s1.4 1.5 1.8 2.9c.4 1.4.8 2.6 1.8 2.6 1.1 0 1.8-1.3 2-2.5.4-2.1.7-4.4 1.4-6.2.7-1.8 1.5-3.5 1.5-5.6 0-2.8-1.5-4.7-4-4.7-1.7 0-3 .9-4.5.9s-2.8-.9-4.5-.9Z'/%3E%3C/g%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            teal: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              200: '#99f6e4',
+              500: '#14b8a6',
+              600: '#0d9488',
+              700: '#0f766e',
+              800: '#115e59',
+              900: '#134e4a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background: #f8fafc; color: #0f172a; }
+    .tooth-btn { transition: transform 0.12s ease, box-shadow 0.12s ease; }
+    .tooth-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(15,23,42,0.08); }
+    .tooth-btn:active { transform: scale(0.96); }
+    .sidebar-drawer { transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1); }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    @media print {
+      body * { visibility: hidden !important; }
+      #print-area, #print-area * { visibility: visible !important; }
+      #print-area { position: fixed; left: 0; top: 0; width: 100%; background: #fff !important; padding: 12px !important; box-shadow: none !important; }
+    }
+    .scroll-thin::-webkit-scrollbar { height: 6px; width: 6px; }
+    .scroll-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .scroll-thin::-webkit-scrollbar-track { background: transparent; }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-teal-100 selection:text-teal-900">
+  <!-- Login Screen (Autentikasi Asli Server-Side GAS / Demo Lokal) -->
+  <div id="login-screen" class="fixed inset-0 z-[55] bg-slate-100 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden fade-in">
+      <div class="bg-teal-600 px-6 py-6 text-white text-center">
+        <div class="w-12 h-12 rounded-2xl bg-white/15 backdrop-blur flex items-center justify-center mx-auto mb-3">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-7 h-7 text-white" aria-hidden="true"><path d="M7.5 2.5C5 2.5 3.5 4.4 3.5 7.2c0 2.1.8 3.8 1.5 5.6.7 1.8 1 4.1 1.4 6.2.2 1.2.9 2.5 2 2.5 1 0 1.4-1.2 1.8-2.6.4-1.4.8-2.9 1.8-2.9s1.4 1.5 1.8 2.9c.4 1.4.8 2.6 1.8 2.6 1.1 0 1.8-1.3 2-2.5.4-2.1.7-4.4 1.4-6.2.7-1.8 1.5-3.5 1.5-5.6 0-2.8-1.5-4.7-4-4.7-1.7 0-3 .9-4.5.9s-2.8-.9-4.5-.9Z"/></svg>
+        </div>
+        <h1 id="login-clinic-name" class="text-lg font-bold leading-tight">Klinik Gigi Senyum Sehat</h1>
+        <p id="login-clinic-addr" class="text-xs text-teal-100 mt-1">Jl. Utama Klinik No. 10</p>
+      </div>
+      <form onsubmit="handleLoginSubmit(event)" class="p-6 space-y-4">
+        <div>
+          <label for="login-username" class="block text-xs font-semibold text-slate-700 mb-1">Username</label>
+          <input id="login-username" type="text" required autocomplete="username" placeholder="Contoh: owner" class="w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+        <div>
+          <label for="login-pin" class="block text-xs font-semibold text-slate-700 mb-1">PIN / Password</label>
+          <input id="login-pin" type="password" required autocomplete="current-password" placeholder="••••" class="w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+        <div id="login-error" class="hidden text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 font-medium"></div>
+        <button id="login-submit-btn" type="submit" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm py-2.5 rounded-xl transition shadow-sm flex items-center justify-center gap-2">
+          <i data-lucide="log-in" class="w-4 h-4"></i> Masuk ke Aplikasi
+        </button>
+        <div id="login-demo-hint" class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 space-y-1">
+          <div class="font-semibold">Akun Demo / Awal (PIN: <span class="font-mono">1234</span>):</div>
+          <div class="flex flex-wrap gap-1.5 pt-0.5">
+            <button type="button" onclick="quickFillLogin('owner')" class="px-2 py-0.5 rounded bg-white border border-amber-200 hover:bg-amber-100 font-mono">owner</button>
+            <button type="button" onclick="quickFillLogin('dokter')" class="px-2 py-0.5 rounded bg-white border border-amber-200 hover:bg-amber-100 font-mono">dokter</button>
+            <button type="button" onclick="quickFillLogin('perawat')" class="px-2 py-0.5 rounded bg-white border border-amber-200 hover:bg-amber-100 font-mono">perawat</button>
+            <button type="button" onclick="quickFillLogin('kasir')" class="px-2 py-0.5 rounded bg-white border border-amber-200 hover:bg-amber-100 font-mono">kasir</button>
+          </div>
+        </div>
+        <div class="pt-1 text-center">
+          <button type="button" onclick="openApiConfigModal()" class="text-[11px] font-medium text-teal-700 hover:underline inline-flex items-center gap-1">
+            <i data-lucide="settings-2" class="w-3 h-3"></i> Konfigurasi URL API Google Sheets
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Mobile backdrop -->
+  <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px] z-30 hidden lg:hidden" onclick="toggleSidebar(false)"></div>
+
+  <div class="flex min-h-screen">
+    <!-- Responsive Sidebar (Permanent on Desktop, Slide-over Drawer on Mobile) -->
+    <aside id="sidebar" class="sidebar-drawer fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200 flex flex-col -translate-x-full lg:translate-x-0 lg:static lg:shrink-0">
+      <div class="h-16 px-5 border-b border-slate-100 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-5 h-5 text-white" aria-hidden="true"><path d="M7.5 2.5C5 2.5 3.5 4.4 3.5 7.2c0 2.1.8 3.8 1.5 5.6.7 1.8 1 4.1 1.4 6.2.2 1.2.9 2.5 2 2.5 1 0 1.4-1.2 1.8-2.6.4-1.4.8-2.9 1.8-2.9s1.4 1.5 1.8 2.9c.4 1.4.8 2.6 1.8 2.6 1.1 0 1.8-1.3 2-2.5.4-2.1.7-4.4 1.4-6.2.7-1.8 1.5-3.5 1.5-5.6 0-2.8-1.5-4.7-4-4.7-1.7 0-3 .9-4.5.9s-2.8-.9-4.5-.9Z"/></svg>
+          </div>
+          <div>
+            <div class="font-bold text-slate-900 leading-tight text-sm">DentaCare</div>
+            <div id="sidebar-clinic-name" class="text-[11px] text-slate-500 font-medium truncate max-w-[150px]">Klinik Gigi Senyum Sehat</div>
+          </div>
+        </div>
+        <button class="lg:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100" onclick="toggleSidebar(false)" aria-label="Tutup menu">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Logged-in indicator -->
+      <div class="px-4 pt-3 pb-1">
+        <div class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">Menu Utama</div>
+      </div>
+
+      <!-- Nav Menu -->
+      <nav id="sidebar-nav" class="flex-1 overflow-y-auto px-3 py-2 space-y-1 scroll-thin"></nav>
+
+      <!-- Active Shift Indicator -->
+      <div class="p-4 border-t border-slate-100 bg-slate-50/70">
+        <div class="flex items-center gap-2.5 mb-2.5">
+          <div id="user-avatar" class="w-8 h-8 rounded-full bg-teal-100 text-teal-700 font-semibold text-xs flex items-center justify-center shrink-0">OW</div>
+          <div class="min-w-0">
+            <div id="user-display-name" class="text-xs font-semibold text-slate-800 truncate">drg. Rahma Putri</div>
+            <div id="user-display-role" class="text-[11px] text-slate-500 truncate">Owner / Admin</div>
+          </div>
+        </div>
+        <div id="sidebar-shift-badge" class="text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1.5 mb-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Shift Kasir: Buka
+        </div>
+        <button onclick="handleLogout()" class="w-full text-xs font-semibold text-slate-600 hover:text-rose-700 hover:bg-rose-50 border border-slate-200 rounded-lg py-1.5 transition flex items-center justify-center gap-1.5">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Keluar (Logout)
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Bar -->
+      <header class="h-16 bg-white/95 backdrop-blur border-b border-slate-200 sticky top-0 z-20 px-4 lg:px-6 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <button class="lg:hidden p-2 -ml-1 rounded-lg text-slate-600 hover:bg-slate-100" onclick="toggleSidebar(true)" aria-label="Buka menu">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <div class="min-w-0">
+            <h1 id="page-title" class="text-base lg:text-lg font-bold text-slate-900 truncate">Dashboard</h1>
+            <p id="page-subtitle" class="text-[11px] text-slate-500 hidden sm:block truncate">Ringkasan operasional klinik gigi hari ini</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="today-date-label" class="hidden md:inline-flex items-center gap-1.5 text-xs text-slate-600 bg-slate-100 px-3 py-1.5 rounded-full font-medium">
+            <i data-lucide="calendar" class="w-3.5 h-3.5"></i> 28 Des 2026
+          </span>
+          <button onclick="openApiConfigModal()" id="api-status-btn" class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-2 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 transition">
+            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+            <span class="hidden sm:inline">Mode Demo</span>
+          </button>
+          <button onclick="openView('pendaftaran')" id="quick-register-btn" class="inline-flex items-center gap-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold px-3 py-2 rounded-lg transition shadow-sm">
+            <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Daftar Pasien</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main id="main-content" class="flex-1 p-4 lg:p-6 max-w-7xl w-full mx-auto space-y-6"></main>
+    </div>
+  </div>
+
+  <!-- Reusable Modal -->
+  <div id="modal-overlay" class="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-50 hidden items-center justify-center p-4">
+    <div id="modal-box" class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden fade-in">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="modal-title" class="text-sm font-bold text-slate-900">Modal</h3>
+        <button onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="modal-body" class="p-5 overflow-y-auto scroll-thin flex-1 text-sm"></div>
+      <div id="modal-footer" class="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2"></div>
+    </div>
+  </div>
+
+  <!-- PWA Install Prompt Banner -->
+  <div id="pwa-install-banner" class="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 sm:w-96 z-[70] hidden fade-in">
+    <div class="bg-white rounded-2xl shadow-2xl border border-teal-200 p-4 flex items-center gap-3">
+      <div class="w-11 h-11 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6 text-white" aria-hidden="true"><path d="M7.5 2.5C5 2.5 3.5 4.4 3.5 7.2c0 2.1.8 3.8 1.5 5.6.7 1.8 1 4.1 1.4 6.2.2 1.2.9 2.5 2 2.5 1 0 1.4-1.2 1.8-2.6.4-1.4.8-2.9 1.8-2.9s1.4 1.5 1.8 2.9c.4 1.4.8 2.6 1.8 2.6 1.1 0 1.8-1.3 2-2.5.4-2.1.7-4.4 1.4-6.2.7-1.8 1.5-3.5 1.5-5.6 0-2.8-1.5-4.7-4-4.7-1.7 0-3 .9-4.5.9s-2.8-.9-4.5-.9Z"/></svg>
+      </div>
+      <div class="min-w-0 flex-1">
+        <div class="text-xs font-bold text-slate-900">Instal Aplikasi DentaCare</div>
+        <div id="pwa-install-text" class="text-[11px] text-slate-500 leading-snug mt-0.5">Pasang di layar utama HP agar lebih cepat dibuka seperti aplikasi Android.</div>
+        <div class="flex items-center gap-2 mt-2">
+          <button type="button" id="pwa-install-btn" onclick="triggerPwaInstall()" class="bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg transition shadow-sm">Instal Sekarang</button>
+          <button type="button" onclick="dismissPwaBanner()" class="text-[11px] font-medium text-slate-500 hover:text-slate-700 px-2 py-1.5">Nanti</button>
+        </div>
+      </div>
+      <button type="button" onclick="dismissPwaBanner()" class="self-start p-1 text-slate-400 hover:text-slate-600" aria-label="Tutup pemberitahuan">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+  <script>
+
+    // =========================================================================
+    // KONEKSI BACKEND GOOGLE APPS SCRIPT (Cloudflare Pages -> GAS Web App API)
+    // Isi DEFAULT_API_URL dengan URL /exec hasil deploy Kode.gs jika ingin
+    // langsung terhubung permanen tanpa input lewat tombol di header.
+    // =========================================================================
+    const DEFAULT_API_URL = '';
+    const API_STORAGE_KEY = 'dentacare_gas_api_url';
+
+    function getApiUrl() {
+      try {
+        return localStorage.getItem(API_STORAGE_KEY) || DEFAULT_API_URL;
+      } catch (e) {
+        return DEFAULT_API_URL;
+      }
+    }
+
+    const OFFLINE_QUEUE_KEY = 'dentacare_offline_queue';
+    const OFFLINE_SNAPSHOT_KEY = 'dentacare_offline_snapshot';
+    const NON_QUEUEABLE_ACTIONS = new Set(['login', 'logout', 'bootstrap', 'publicSettings', 'searchPatients']);
+    let isFlushingQueue = false;
+
+    function getOfflineQueue() {
+      try { return JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || '[]'); } catch (e) { return []; }
+    }
+
+    function saveOfflineQueue(q) {
+      try { localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(q)); } catch (e) {}
+      updateApiBadge();
+    }
+
+    function enqueueOfflineAction(action, payload) {
+      const q = getOfflineQueue();
+      q.push({ id: 'Q' + Date.now() + '_' + Math.floor(Math.random() * 1000), action, payload, createdAt: new Date().toISOString() });
+      saveOfflineQueue(q);
+      saveLocalSnapshot();
+      showToast('Koneksi offline — data disimpan sementara (' + q.length + ' antrean sinkronisasi).', 'warning');
+    }
+
+    function saveLocalSnapshot() {
+      try {
+        localStorage.setItem(OFFLINE_SNAPSHOT_KEY, JSON.stringify({
+          clinic: state.clinic,
+          patients: state.patients,
+          visits: state.visits,
+          inventory: state.inventory,
+          invoices: state.invoices,
+          services: SERVICE_MASTER,
+          labs: LAB_MASTER,
+          medicines: MEDICINE_MASTER,
+          savedAt: new Date().toISOString(),
+        }));
+      } catch (e) {}
+    }
+
+    function loadLocalSnapshot() {
+      try {
+        const snap = JSON.parse(localStorage.getItem(OFFLINE_SNAPSHOT_KEY) || 'null');
+        if (!snap) return false;
+        if (snap.clinic) state.clinic = { ...state.clinic, ...snap.clinic };
+        if (Array.isArray(snap.patients) && snap.patients.length) state.patients = snap.patients;
+        if (Array.isArray(snap.visits) && snap.visits.length) state.visits = snap.visits;
+        if (Array.isArray(snap.inventory) && snap.inventory.length) state.inventory = snap.inventory;
+        if (Array.isArray(snap.invoices) && snap.invoices.length) state.invoices = snap.invoices;
+        if (Array.isArray(snap.services) && snap.services.length) SERVICE_MASTER = snap.services;
+        if (Array.isArray(snap.labs) && snap.labs.length) LAB_MASTER = snap.labs;
+        if (Array.isArray(snap.medicines) && snap.medicines.length) MEDICINE_MASTER = snap.medicines;
+        return true;
+      } catch (e) { return false; }
+    }
+
+    function updateApiBadge() {
+      const btn = document.getElementById('api-status-btn');
+      if (!btn) return;
+      const url = getApiUrl();
+      const qLen = getOfflineQueue().length;
+      if (!navigator.onLine) {
+        btn.className = 'inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100 transition';
+        btn.innerHTML = '<span class="w-2 h-2 rounded-full bg-rose-500"></span><span class="hidden sm:inline">Offline' + (qLen ? ' (' + qLen + ')' : '') + '</span>';
+      } else if (qLen > 0) {
+        btn.className = 'inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-2 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 transition';
+        btn.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span><span class="hidden sm:inline">Antre (' + qLen + ')</span>';
+      } else if (url) {
+        btn.className = 'inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-2 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 transition';
+        btn.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="hidden sm:inline">API Aktif</span>';
+      } else {
+        btn.className = 'inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-2 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 transition';
+        btn.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span><span class="hidden sm:inline">Mode Demo</span>';
+      }
+    }
+
+    async function flushOfflineQueue(showEmptyToast = false) {
+      if (isFlushingQueue) return;
+      const url = getApiUrl();
+      if (!url || !navigator.onLine) {
+        if (showEmptyToast) showToast('Perangkat masih offline atau URL API belum diatur.', 'warning');
+        return;
+      }
+      const q = getOfflineQueue();
+      if (!q.length) {
+        if (showEmptyToast) showToast('Semua data sudah tersinkronisasi!', 'success');
+        return;
+      }
+      isFlushingQueue = true;
+      const remaining = [];
+      let synced = 0;
+      for (const item of q) {
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: item.action, payload: item.payload, token: state.sessionToken || '' }),
+          });
+          const data = await res.json();
+          if (data && data.ok) { synced++; }
+          else { remaining.push(item); }
+        } catch (err) {
+          remaining.push(item);
+        }
+      }
+      saveOfflineQueue(remaining);
+      isFlushingQueue = false;
+      if (synced > 0) {
+        showToast(synced + ' data offline berhasil disinkronisasi ke Google Sheets!', 'success');
+        await syncFromServer();
+      } else if (remaining.length > 0 && showEmptyToast) {
+        showToast(remaining.length + ' antrean belum terkirim. Pastikan sesi login aktif & sinyal stabil.', 'warning');
+      }
+    }
+
+    window.addEventListener('online', () => {
+      updateApiBadge();
+      showToast('Koneksi internet kembali! Memeriksa antrean offline...', 'success');
+      flushOfflineQueue(false);
+    });
+    window.addEventListener('offline', () => {
+      updateApiBadge();
+      showToast('Mode Offline aktif. Input baru akan disimpan sementara di perangkat.', 'warning');
+    });
+
+    async function apiPost(action, payload = {}) {
+      const url = getApiUrl();
+      if (!url) return { ok: false, demo: true };
+      const canQueue = !NON_QUEUEABLE_ACTIONS.has(action) && getTierRules().offlineSync;
+      if (!navigator.onLine) {
+        if (canQueue) {
+          enqueueOfflineAction(action, payload);
+          return { ok: true, queued: true };
+        }
+        return { ok: false, offline: true, error: 'Tidak ada koneksi internet.' };
+      }
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action, payload, token: state.sessionToken || '' }),
+        });
+        const data = await res.json();
+        if (data.unauthorized) {
+          handleLogout(true);
+          showToast(data.error || 'Sesi berakhir, silakan login ulang.', 'warning');
+          return data;
+        }
+        if (!data.ok) throw new Error(data.error || 'Gagal memproses API');
+        saveLocalSnapshot();
+        return data;
+      } catch (err) {
+        console.error('GAS API Error [' + action + ']:', err);
+        if (canQueue) {
+          enqueueOfflineAction(action, payload);
+          return { ok: true, queued: true };
+        }
+        showToast('Sinkronisasi API gagal: ' + (err.message || err), 'error');
+        return { ok: false, error: err.message };
+      }
+    }
+
+    async function syncFromServer() {
+      const url = getApiUrl();
+      if (!url) return false;
+      const data = await apiPost('bootstrap');
+      if (!data || !data.ok) return false;
+      if (Array.isArray(data.users) && data.users.length) state.users = data.users;
+      if (data.rbac && Object.keys(data.rbac).length) state.rbac = data.rbac;
+      if (Array.isArray(data.patients)) state.patients = data.patients;
+      if (Array.isArray(data.visits)) state.visits = data.visits;
+      if (Array.isArray(data.inventory)) state.inventory = data.inventory;
+      if (Array.isArray(data.invoices)) state.invoices = data.invoices;
+      if (data.settings) {
+        state.shiftOpen = data.settings.shift_open === true || String(data.settings.shift_open).toUpperCase() === 'TRUE';
+        state.shiftOpenedAt = data.settings.shift_opened_at || state.shiftOpenedAt;
+        state.shiftOpeningCash = Number(data.settings.shift_opening_cash) || state.shiftOpeningCash;
+        state.lastRmSeq = Number(data.settings.last_rm_seq) || state.lastRmSeq;
+        state.lastVisitSeq = Number(data.settings.last_visit_seq) || state.lastVisitSeq;
+        state.lastInvSeq = Number(data.settings.last_inv_seq) || state.lastInvSeq;
+      }
+      if (Array.isArray(data.services) && data.services.length) SERVICE_MASTER = data.services;
+      if (Array.isArray(data.labs) && data.labs.length) LAB_MASTER = data.labs;
+      if (Array.isArray(data.medicines) && data.medicines.length) MEDICINE_MASTER = data.medicines;
+      if (data.settings) {
+        if (data.settings.license_tier) state.clinic.licenseTier = String(data.settings.license_tier).toLowerCase();
+        if (data.settings.license_plan) state.clinic.licensePlan = data.settings.license_plan;
+        if (data.settings.license_expiry) state.clinic.licenseExpiry = data.settings.license_expiry;
+      }
+      if (data.clinic) {
+        state.clinic = { ...state.clinic, ...data.clinic };
+        try {
+        const qp = new URLSearchParams(window.location.search).get('tier');
+        if (qp && ['basic', 'professional', 'enterprise'].includes(qp.toLowerCase()) && !getApiUrl()) {
+          state.clinic.licenseTier = qp.toLowerCase();
+        }
+      } catch (e) {}
+      applyClinicBranding();
+      }
+      saveLocalSnapshot();
+      renderSidebar();
+      renderView();
+      return true;
+    }
+
+    function openApiConfigModal() {
+      const cur = getApiUrl();
+      openModal('Koneksi Google Apps Script API', `
+        <div class="space-y-3 text-xs">
+          <p class="text-slate-600">Tempel <strong>Web App URL</strong> berakhiran <code>/exec</code> dari hasil deploy <code>Kode.gs</code> untuk menyimpan data secara permanen ke Google Sheets.</p>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">URL API Google Apps Script (/exec)</label>
+            <input id="gas-url-input" type="url" value="${cur}" placeholder="https://script.google.com/macros/s/.../exec" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-teal-500 outline-none" />
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+            <div>
+              <div class="font-semibold text-slate-800">Status Jaringan: <span class="${navigator.onLine ? 'text-emerald-700' : 'text-rose-700'}">${navigator.onLine ? 'Online' : 'Offline'}</span></div>
+              <div class="text-[11px] text-slate-500">Antrean sinkronisasi tertunda: <strong>${getOfflineQueue().length}</strong> item</div>
+            </div>
+            <button type="button" onclick="flushOfflineQueue(true)" class="px-2.5 py-1.5 text-[11px] font-semibold bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 rounded-lg shrink-0">Sinkronkan</button>
+          </div>
+          <p class="text-[11px] text-slate-400">Kosongkan kolom lalu simpan jika ingin kembali menggunakan Mode Demo (data lokal sementara).</p>
+        </div>
+      `, `
+        <button type="button" onclick="clearApiUrl()" class="px-3 py-2 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-lg">Mode Demo</button>
+        <button type="button" onclick="saveApiUrl()" class="px-4 py-2 text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white rounded-lg">Simpan & Sinkronkan</button>
+      `);
+    }
+
+    async function saveApiUrl() {
+      const val = (document.getElementById('gas-url-input')?.value || '').trim();
+      if (val && !val.startsWith('https://')) {
+        showToast('URL API harus diawali https://', 'warning');
+        return;
+      }
+      try {
+        if (val) localStorage.setItem(API_STORAGE_KEY, val);
+        else localStorage.removeItem(API_STORAGE_KEY);
+      } catch (e) {}
+      closeModal();
+      updateApiBadge();
+      if (val) {
+        showToast('Menyambungkan ke Google Sheets...', 'success');
+        const ok = await syncFromServer();
+        if (ok) showToast('Tersinkronisasi penuh dengan Google Sheets!', 'success');
+      } else {
+        showToast('Beralih ke Mode Demo.', 'warning');
+      }
+    }
+
+    function clearApiUrl() {
+      try { localStorage.removeItem(API_STORAGE_KEY); } catch (e) {}
+      closeModal();
+      updateApiBadge();
+      showToast('Kembali ke Mode Demo (data lokal).', 'warning');
+    }
+
+    // =========================================================================
+    // STATE & MASTER DATA (In-Memory Demo State — Siap dihubungkan ke GAS/Supabase)
+    // =========================================================================
+    const TODAY = (() => {
+      const d = new Date();
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    })();
+
+    const NAV_ITEMS = [
+      { id: 'dashboard', label: 'Dashboard', icon: 'layout-dashboard', sub: 'Ringkasan operasional, omzet & peringatan stok' },
+      { id: 'pendaftaran', label: 'Pendaftaran & Antrean', icon: 'clipboard-list', sub: 'Pasien baru/lama, No. RM & riwayat kunjungan' },
+      { id: 'pemeriksaan', label: 'Pemeriksaan & Lab', icon: 'stethoscope', sub: 'Keluhan, cek tensi/TTV & lab kimia darah' },
+      { id: 'tindakan', label: 'Tindakan & Odontogram', icon: 'smile', sub: 'Odontogram FDI (11–48), tindakan & resep' },
+      { id: 'kasir', label: 'Kasir & Shift', icon: 'receipt', sub: 'Pembayaran terpadu, struk thermal & WhatsApp' },
+      { id: 'stok', label: 'Stok Bahan & Obat', icon: 'package', sub: 'FEFO, lokasi rak, stok menipis & ED ≤ 90 hari' },
+      { id: 'master', label: 'Master Tarif & Lab', icon: 'tags', sub: 'Kelola tarif tindakan gigi, rujukan lab & harga obat' },
+      { id: 'akun', label: 'Akun & Hak Akses', icon: 'shield-check', sub: 'Manajemen staf, STR/SIP, white-label & RBAC' },
+    ];
+
+    const ROLE_META = {
+      owner:   { name: 'drg. Rahma Putri', roleLabel: 'Owner / Admin', initials: 'RP' },
+      kasir:   { name: 'Siti Aminah', roleLabel: 'Resepsionis / Kasir', initials: 'SA' },
+      perawat: { name: 'Ns. Budi Santoso', roleLabel: 'Perawat / Analis Lab', initials: 'BS' },
+      dokter:  { name: 'drg. Hendra Wijaya', roleLabel: 'Dokter Gigi', initials: 'HW' },
+    };
+
+
+    // =========================================================================
+    // KONTROL PAKET LISENSI (1 Codebase: basic | professional | enterprise)
+    // Ubah kolom `license_tier` di tab Settings Google Sheets untuk upgrade.
+    // =========================================================================
+    const TIER_RULES = {
+      basic:        { label: 'BASIC', maxUsers: 3, stok: false, master: false, lab: false, odontogram: false, csv: false, offlineSync: false },
+      professional: { label: 'PROFESSIONAL', maxUsers: 999, stok: true, master: true, lab: true, odontogram: true, csv: true, offlineSync: true },
+      enterprise:   { label: 'ENTERPRISE', maxUsers: 999, stok: true, master: true, lab: true, odontogram: true, csv: true, offlineSync: true },
+    };
+
+    function getTierRules() {
+      const key = String(state.clinic.licenseTier || 'professional').toLowerCase();
+      return TIER_RULES[key] || TIER_RULES.professional;
+    }
+
+    const TOOTH_STATUS_META = {
+      sehat:   { label: 'Sehat', bg: 'bg-white', border: 'border-slate-200', text: 'text-slate-700', dot: 'bg-slate-200' },
+      karies:  { label: 'Karies', bg: 'bg-amber-100', border: 'border-amber-400', text: 'text-amber-900', dot: 'bg-amber-500' },
+      sisa:    { label: 'Sisa Akar', bg: 'bg-rose-100', border: 'border-rose-400', text: 'text-rose-900', dot: 'bg-rose-500' },
+      tambal:  { label: 'Tambalan', bg: 'bg-sky-100', border: 'border-sky-400', text: 'text-sky-900', dot: 'bg-sky-500' },
+      bengkak: { label: 'Gusi Bengkak', bg: 'bg-orange-100', border: 'border-orange-400', text: 'text-orange-900', dot: 'bg-orange-500' },
+      hilang:  { label: 'Hilang', bg: 'bg-slate-200', border: 'border-slate-400', text: 'text-slate-500 line-through', dot: 'bg-slate-500' },
+    };
+
+    let SERVICE_MASTER = [
+      { id: 'SRV01', name: 'Konsultasi & Pemeriksaan Gigi', price: 50000, uses: [] },
+      { id: 'SRV02', name: 'Scaling / Pembersihan Karang Gigi', price: 250000, uses: [{ invId: 'INV04', qty: 1 }] },
+      { id: 'SRV03', name: 'Tambal Komposit (1 Gigi)', price: 300000, uses: [{ invId: 'INV01', qty: 1 }, { invId: 'INV04', qty: 1 }] },
+      { id: 'SRV04', name: 'Cabut Gigi Dewasa (Anestesi)', price: 200000, uses: [{ invId: 'INV02', qty: 1 }, { invId: 'INV03', qty: 1 }] },
+      { id: 'SRV05', name: 'Cabut Gigi Anak', price: 120000, uses: [{ invId: 'INV04', qty: 1 }] },
+      { id: 'SRV06', name: 'Perawatan Saluran Akar (PSA)', price: 450000, uses: [{ invId: 'INV01', qty: 1 }, { invId: 'INV04', qty: 2 }] },
+    ];
+
+    let MEDICINE_MASTER = [
+      { id: 'MED01', name: 'Asam Mefenamat 500mg (10 tab)', price: 15000, invId: 'INV05' },
+      { id: 'MED02', name: 'Amoxicillin 500mg (10 kap)', price: 22000, invId: 'INV06' },
+      { id: 'MED03', name: 'Chlorhexidine Obat Kumur 60ml', price: 35000, invId: null },
+    ];
+
+    let LAB_MASTER = [
+      { id: 'LAB01', name: 'Gula Darah Sewaktu (GDS)', unit: 'mg/dL', min: 70, max: 140, price: 30000 },
+      { id: 'LAB02', name: 'Asam Urat', unit: 'mg/dL', min: 3.5, max: 7.2, price: 35000 },
+      { id: 'LAB03', name: 'Kolesterol Total', unit: 'mg/dL', min: 0, max: 200, price: 45000 },
+      { id: 'LAB04', name: 'Hemoglobin (Hb)', unit: 'g/dL', min: 12.0, max: 16.5, price: 25000 },
+    ];
+
+    const state = {
+      sessionToken: '',
+      currentUser: null,
+      clinic: {
+        name: 'Klinik Gigi Senyum Sehat',
+        address: 'Jl. Utama Klinik No. 10',
+        phone: '081200001234',
+        footer: 'Terima kasih atas kepercayaan Anda. Semoga senyum selalu sehat!',
+        licenseTier: 'professional',
+        licensePlan: 'Beli Putus (Seumur Hidup)',
+        licenseExpiry: 'Seumur Hidup',
+      },
+      activeView: 'dashboard',
+      currentRole: 'owner',
+      regTab: 'baru',
+      oldPatientQuery: '',
+      selectedOldPatientId: 'P1',
+      queueFilter: 'hari_ini',
+      queueSearch: '',
+      selectedVisitForExam: null,
+      selectedVisitForDental: null,
+      selectedVisitForCashier: null,
+      cashierTab: 'siap_bayar',
+      selectedToothStatus: 'karies',
+      stockFilter: 'all',
+      stockSearch: '',
+      masterTab: 'service',
+      shiftOpen: true,
+      shiftOpenedAt: '08:00',
+      shiftOpeningCash: 300000,
+      shiftClosedSummary: null,
+      lastRmSeq: 4,
+      lastVisitSeq: 6,
+      lastInvSeq: 103,
+
+      rbac: {
+        owner:   { dashboard: true, pendaftaran: true, pemeriksaan: true, tindakan: true, kasir: true, stok: true, master: true, akun: true },
+        kasir:   { dashboard: true, pendaftaran: true, pemeriksaan: false, tindakan: false, kasir: true, stok: false, master: false, akun: false },
+        perawat: { dashboard: true, pendaftaran: true, pemeriksaan: true, tindakan: false, kasir: false, stok: true, master: false, akun: false },
+        dokter:  { dashboard: true, pendaftaran: false, pemeriksaan: true, tindakan: true, kasir: false, stok: false, master: false, akun: false },
+      },
+
+      users: [
+        { id: 'U1', username: 'owner', pin: '1234', name: 'drg. Rahma Putri', role: 'owner', str: 'STR-3122100451', sip: 'SIP-001/DK/2025', active: true },
+        { id: 'U2', username: 'dokter', pin: '1234', name: 'drg. Hendra Wijaya', role: 'dokter', str: 'STR-3122100892', sip: 'SIP-002/DK/2025', active: true },
+        { id: 'U3', username: 'perawat', pin: '1234', name: 'Ns. Budi Santoso', role: 'perawat', str: 'STR-1201400331', sip: '-', active: true },
+        { id: 'U4', username: 'kasir', pin: '1234', name: 'Siti Aminah', role: 'kasir', str: '-', sip: '-', active: true },
+      ],
+
+      patients: [
+        { id: 'P1', rm: 'KG-2026-0001', name: 'Andi Pratama', dob: '1991-05-14', gender: 'L', phone: '081255667788', address: 'Jl. Diponegoro No. 12', allergy: 'Tidak ada', history: 'Hipertensi ringan' },
+        { id: 'P2', rm: 'KG-2026-0002', name: 'Rina Marlina', dob: '1988-11-02', gender: 'P', phone: '082133445566', address: 'Jl. Ahmad Yani No. 45', allergy: 'Penisilin', history: 'Tidak ada' },
+        { id: 'P3', rm: 'KG-2026-0003', name: 'Dedi Kurniawan', dob: '1995-03-20', gender: 'L', phone: '085299887711', address: 'Jl. Sudirman No. 8', allergy: 'Tidak ada', history: 'Diabetes melitus terkontrol' },
+        { id: 'P4', rm: 'KG-2026-0004', name: 'Maya Sari', dob: '2001-08-09', gender: 'P', phone: '081377889900', address: 'Jl. Kartini No. 3', allergy: 'Tidak ada', history: 'Tidak ada' },
+      ],
+
+      visits: [
+        {
+          id: 'V1', patientId: 'P1', date: TODAY, time: '08:30', status: 'selesai',
+          complaint: 'Gigi geraham bawah kanan ngilu saat minum dingin',
+          vitals: { sys: 125, dia: 82, pulse: 76, temp: 36.5 },
+          labResults: [{ labId: 'LAB01', value: 108, flag: 'Normal' }],
+          odontogram: { '46': 'karies' },
+          treatments: [{ id: 'SRV03', name: 'Tambal Komposit (1 Gigi)', tooth: '46', price: 300000 }],
+          medicines: [{ id: 'MED01', name: 'Asam Mefenamat 500mg (10 tab)', qty: 1, price: 15000 }],
+          doctorNote: 'Karies media pada 46, dilakukan penambalan komposit. Kontrol 1 minggu jika masih ngilu.',
+          paid: true, invoiceId: 'INV-2026-101', payMethod: 'QRIS', paidAt: '09:15',
+        },
+        {
+          id: 'V2', patientId: 'P2', date: TODAY, time: '09:10', status: 'kasir',
+          complaint: 'Ingin membersihkan karang gigi dan gusi sering berdarah',
+          vitals: { sys: 118, dia: 78, pulse: 72, temp: 36.6 },
+          labResults: [],
+          odontogram: { '31': 'bengkak', '41': 'bengkak' },
+          treatments: [{ id: 'SRV02', name: 'Scaling / Pembersihan Karang Gigi', tooth: 'Semua', price: 250000 }],
+          medicines: [{ id: 'MED03', name: 'Chlorhexidine Obat Kumur 60ml', qty: 1, price: 35000 }],
+          doctorNote: 'Kalkulus supragingiva berat rahang bawah. Hindari Amoxicillin (alergi Penisilin).',
+          paid: false, invoiceId: null, payMethod: null, paidAt: null,
+        },
+        {
+          id: 'V3', patientId: 'P3', date: TODAY, time: '09:45', status: 'dokter',
+          complaint: 'Gigi geraham atas kiri berlubang besar & terasa berdenyut',
+          vitals: { sys: 146, dia: 92, pulse: 84, temp: 36.8 },
+          labResults: [
+            { labId: 'LAB01', value: 182, flag: 'Tinggi' },
+            { labId: 'LAB02', value: 6.4, flag: 'Normal' }
+          ],
+          odontogram: { '26': 'sisa' },
+          treatments: [],
+          medicines: [],
+          doctorNote: '',
+          paid: false, invoiceId: null, payMethod: null, paidAt: null,
+        },
+        {
+          id: 'V4', patientId: 'P4', date: TODAY, time: '10:15', status: 'menunggu',
+          complaint: 'Nyeri gusi belakang bawah sejak 2 hari lalu',
+          vitals: null,
+          labResults: [],
+          odontogram: {},
+          treatments: [],
+          medicines: [],
+          doctorNote: '',
+          paid: false, invoiceId: null, payMethod: null, paidAt: null,
+        },
+        {
+          id: 'V5', patientId: 'P1', date: '2026-12-10', time: '14:20', status: 'selesai',
+          complaint: 'Kontrol rutin dan konsultasi karang gigi',
+          vitals: { sys: 128, dia: 80, pulse: 74, temp: 36.4 },
+          labResults: [],
+          odontogram: { '46': 'karies' },
+          treatments: [{ id: 'SRV01', name: 'Konsultasi & Pemeriksaan Gigi', tooth: '-', price: 50000 }],
+          medicines: [],
+          doctorNote: 'Disarankan penambalan gigi 46 pada kunjungan berikutnya.',
+          paid: true, invoiceId: 'INV-2026-098', payMethod: 'Tunai', paidAt: '14:50',
+        },
+      ],
+
+      inventory: [
+        { id: 'INV01', name: 'Resin Komposit A2 (Syringe)', cat: 'BHP Gigi', unit: 'syringe', qty: 4, minQty: 5, batch: 'RC-2409', exp: '2027-02-20', loc: 'Rak A-1' },
+        { id: 'INV02', name: 'Lidokain 2% Epinefrin (Ampul)', cat: 'BHP Gigi', unit: 'ampul', qty: 18, minQty: 10, batch: 'LD-2501', exp: '2027-08-15', loc: 'Rak B-2' },
+        { id: 'INV03', name: 'Jarum Anestesi 30G (Box)', cat: 'BHP Gigi', unit: 'pcs', qty: 32, minQty: 15, batch: 'JA-2503', exp: '2028-03-01', loc: 'Rak B-1' },
+        { id: 'INV04', name: 'Cotton Roll & Kasa Steril Pack', cat: 'BHP Gigi', unit: 'pack', qty: 24, minQty: 8, batch: 'CR-2506', exp: '2027-11-30', loc: 'Gudang 1' },
+        { id: 'INV05', name: 'Asam Mefenamat 500mg (Strip)', cat: 'Obat', unit: 'strip', qty: 9, minQty: 10, batch: 'AM-2411', exp: '2027-03-10', loc: 'Lemari Obat' },
+        { id: 'INV06', name: 'Amoxicillin 500mg (Strip)', cat: 'Obat', unit: 'strip', qty: 14, minQty: 8, batch: 'AX-2502', exp: '2027-09-20', loc: 'Lemari Obat' },
+        { id: 'INV07', name: 'Strip Tes GDS (Botol)', cat: 'Reagen Lab', unit: 'tes', qty: 12, minQty: 20, batch: 'GL-2410', exp: '2027-01-28', loc: 'Rak Lab 1' },
+        { id: 'INV08', name: 'Strip Asam Urat (Botol)', cat: 'Reagen Lab', unit: 'tes', qty: 25, minQty: 10, batch: 'AU-2504', exp: '2027-06-15', loc: 'Rak Lab 1' },
+      ],
+
+      invoices: [
+        {
+          id: 'INV-2026-101', visitId: 'V1', patientName: 'Andi Pratama', rm: 'KG-2026-0001', phone: '081255667788',
+          date: TODAY, time: '09:15', cashier: 'Siti Aminah', method: 'QRIS',
+          dentalTotal: 300000, labTotal: 30000, medTotal: 15000, discount: 0, total: 345000, paidAmount: 345000, change: 0,
+        },
+        {
+          id: 'INV-2026-098', visitId: 'V5', patientName: 'Andi Pratama', rm: 'KG-2026-0001', phone: '081255667788',
+          date: '2026-12-10', time: '14:50', cashier: 'Siti Aminah', method: 'Tunai',
+          dentalTotal: 50000, labTotal: 0, medTotal: 0, discount: 0, total: 50000, paidAmount: 100000, change: 50000,
+        },
+      ],
+    };
+
+    // Chart instances registry
+    let visitChartInstance = null;
+    let revChartInstance = null;
+
+    // =========================================================================
+    // UTILITIES
+    // =========================================================================
+    const rp = (n) => 'Rp ' + (Number(n) || 0).toLocaleString('id-ID');
+    const getPatient = (id) => state.patients.find(p => p.id === id) || { name: '-', rm: '-', phone: '-', allergy: '-' };
+    const getLab = (id) => LAB_MASTER.find(l => l.id === id);
+
+    function daysUntil(dateStr) {
+      const a = new Date(TODAY + 'T00:00:00');
+      const b = new Date(dateStr + 'T00:00:00');
+      return Math.ceil((b - a) / (1000 * 60 * 60 * 24));
+    }
+
+    function calcAge(dob) {
+      if (!dob) return '-';
+      const diff = new Date(TODAY) - new Date(dob);
+      return Math.floor(diff / (365.25 * 24 * 60 * 60 * 1000)) + ' th';
+    }
+
+    function formatWaNumber(phone) {
+      const digits = (phone || '').replace(/\D/g, '');
+      if (!digits) return '';
+      if (digits.startsWith('0')) return '62' + digits.slice(1);
+      if (digits.startsWith('62')) return digits;
+      return '62' + digits;
+    }
+
+    function calcVisitTotals(v) {
+      const dentalTotal = (v.treatments || []).reduce((s, t) => s + (t.price || 0), 0);
+      const labTotal = (v.labResults || []).reduce((s, r) => {
+        const lm = getLab(r.labId);
+        return s + (lm ? lm.price : 0);
+      }, 0);
+      const medTotal = (v.medicines || []).reduce((s, m) => s + ((m.price || 0) * (m.qty || 1)), 0);
+      return { dentalTotal, labTotal, medTotal, grandTotal: dentalTotal + labTotal + medTotal };
+    }
+
+    function statusBadge(status) {
+      const map = {
+        menunggu: 'bg-slate-100 text-slate-700 border-slate-200',
+        pemeriksaan: 'bg-amber-50 text-amber-700 border-amber-200',
+        dokter: 'bg-sky-50 text-sky-700 border-sky-200',
+        kasir: 'bg-purple-50 text-purple-700 border-purple-200',
+        selesai: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      };
+      const label = {
+        menunggu: 'Menunggu',
+        pemeriksaan: 'Asesmen / Lab',
+        dokter: 'Ruang Dokter',
+        kasir: 'Siap Bayar',
+        selesai: 'Selesai',
+      };
+      return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${map[status] || map.menunggu}">${label[status] || status}</span>`;
+    }
+
+    function showToast(msg, type = 'success') {
+      const wrap = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-slate-900 text-white border-teal-500',
+        warning: 'bg-amber-50 text-amber-900 border-amber-400',
+        error: 'bg-rose-50 text-rose-900 border-rose-400',
+      };
+      const icon = type === 'success' ? 'check-circle-2' : (type === 'warning' ? 'alert-triangle' : 'alert-circle');
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border-l-4 text-xs font-medium fade-in ${colors[type] || colors.success}`;
+      el.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 shrink-0"></i><span>${msg}</span>`;
+      wrap.appendChild(el);
+      if (window.lucide) lucide.createIcons();
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s'; setTimeout(() => el.remove(), 250); }, 3200);
+    }
+
+    function openModal(title, bodyHtml, footerHtml = '', maxWidth = 'max-w-lg') {
+      const box = document.getElementById('modal-box');
+      box.className = `bg-white rounded-2xl shadow-2xl border border-slate-200 w-full ${maxWidth} max-h-[90vh] flex flex-col overflow-hidden fade-in`;
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = bodyHtml;
+      document.getElementById('modal-footer').innerHTML = footerHtml;
+      const overlay = document.getElementById('modal-overlay');
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeModal() {
+      const overlay = document.getElementById('modal-overlay');
+      overlay.classList.add('hidden');
+      overlay.classList.remove('flex');
+    }
+
+    function toggleSidebar(open) {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('sidebar-backdrop');
+      if (open) {
+        sb.classList.remove('-translate-x-full');
+        bd.classList.remove('hidden');
+      } else {
+        sb.classList.add('-translate-x-full');
+        bd.classList.add('hidden');
+      }
+    }
+
+    function switchRole(role) {
+      state.currentRole = role;
+      const meta = ROLE_META[role];
+      document.getElementById('user-avatar').textContent = meta.initials;
+      document.getElementById('user-display-name').textContent = meta.name;
+      document.getElementById('user-display-role').textContent = meta.roleLabel;
+      renderSidebar();
+      if (!state.rbac[role][state.activeView]) {
+        const firstAllowed = NAV_ITEMS.find(n => state.rbac[role][n.id]);
+        state.activeView = firstAllowed ? firstAllowed.id : 'dashboard';
+      }
+      renderView();
+      showToast(`Login simulasi beralih ke ${meta.roleLabel}`, 'success');
+    }
+
+    function openView(viewId) {
+      const tr = getTierRules();
+      if ((viewId === 'stok' && !tr.stok) || (viewId === 'master' && !tr.master)) {
+        showToast('Modul ini tersedia pada paket Professional & Enterprise.', 'warning');
+        return;
+      }
+      if (!state.rbac[state.currentRole][viewId]) {
+        showToast('Peran aktif tidak memiliki akses ke modul ini.', 'warning');
+        return;
+      }
+      state.activeView = viewId;
+      toggleSidebar(false);
+      renderSidebar();
+      renderView();
+    }
+
+    function renderSidebar() {
+      const nav = document.getElementById('sidebar-nav');
+      const perms = state.rbac[state.currentRole];
+      const tr = getTierRules();
+      nav.innerHTML = NAV_ITEMS.filter(item => perms[item.id] && (item.id !== 'stok' || tr.stok) && (item.id !== 'master' || tr.master)).map(item => {
+        const active = state.activeView === item.id;
+        let badge = '';
+        if (item.id === 'pemeriksaan') {
+          const cnt = state.visits.filter(v => v.date === TODAY && v.status === 'menunggu').length;
+          if (cnt) badge = `<span class="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700">${cnt}</span>`;
+        } else if (item.id === 'tindakan') {
+          const cnt = state.visits.filter(v => v.date === TODAY && v.status === 'dokter').length;
+          if (cnt) badge = `<span class="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-sky-100 text-sky-700">${cnt}</span>`;
+        } else if (item.id === 'kasir') {
+          const cnt = state.visits.filter(v => v.status === 'kasir').length;
+          if (cnt) badge = `<span class="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-700">${cnt}</span>`;
+        } else if (item.id === 'stok') {
+          const warn = state.inventory.filter(i => i.qty <= i.minQty || daysUntil(i.exp) <= 90).length;
+          if (warn) badge = `<span class="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700">${warn}</span>`;
+        }
+        return `
+          <button onclick="openView('${item.id}')" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium transition ${active ? 'bg-teal-50 text-teal-700 font-semibold shadow-sm ring-1 ring-teal-200/70' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}">
+            <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0 ${active ? 'text-teal-600' : 'text-slate-400'}"></i>
+            <span class="truncate">${item.label}</span>
+            ${badge}
+          </button>`;
+      }).join('');
+
+      const qBtn = document.getElementById('quick-register-btn');
+      qBtn.classList.toggle('hidden', !perms.pendaftaran);
+
+      const sbShift = document.getElementById('sidebar-shift-badge');
+      if (state.shiftOpen) {
+        sbShift.className = 'text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1.5';
+        sbShift.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Shift Kasir: Buka (${state.shiftOpenedAt})`;
+      } else {
+        sbShift.className = 'text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 flex items-center gap-1.5';
+        sbShift.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span> Shift Kasir: Tutup`;
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderView() {
+      const meta = NAV_ITEMS.find(n => n.id === state.activeView);
+      document.getElementById('page-title').textContent = meta ? meta.label : 'Dashboard';
+      document.getElementById('page-subtitle').textContent = meta ? meta.sub : '';
+
+      const container = document.getElementById('main-content');
+      if (visitChartInstance) { visitChartInstance.destroy(); visitChartInstance = null; }
+      if (revChartInstance) { revChartInstance.destroy(); revChartInstance = null; }
+
+      switch (state.activeView) {
+        case 'dashboard': container.innerHTML = renderDashboard(); initDashboardCharts(); break;
+        case 'pendaftaran': container.innerHTML = renderPendaftaran(); updateOldPatientMatches(); break;
+        case 'pemeriksaan': container.innerHTML = renderPemeriksaan(); break;
+        case 'tindakan': container.innerHTML = renderTindakan(); break;
+        case 'kasir': container.innerHTML = renderKasir(); break;
+        case 'stok': container.innerHTML = renderStok(); break;
+        case 'master': container.innerHTML = renderMaster(); break;
+        case 'akun': container.innerHTML = renderAkun(); break;
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 1. DASHBOARD
+    // =========================================================================
+    function renderDashboard() {
+      const todayVisits = state.visits.filter(v => v.date === TODAY);
+      const activeQueue = todayVisits.filter(v => v.status !== 'selesai');
+      const todayInvoices = state.invoices.filter(inv => inv.date === TODAY);
+      const revDental = todayInvoices.reduce((s, i) => s + i.dentalTotal, 0);
+      const revLab = todayInvoices.reduce((s, i) => s + i.labTotal, 0);
+      const revMed = todayInvoices.reduce((s, i) => s + i.medTotal, 0);
+      const revTotal = revDental + revLab + revMed;
+
+      const lowStock = state.inventory.filter(i => i.qty <= i.minQty);
+      const nearExp = state.inventory.filter(i => daysUntil(i.exp) <= 90);
+
+      return `
+        <div class="fade-in space-y-6">
+          <!-- KPI Row -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-medium text-slate-500">Pasien Hari Ini</span>
+                <span class="w-8 h-8 rounded-lg bg-teal-50 text-teal-600 flex items-center justify-center"><i data-lucide="users" class="w-4 h-4"></i></span>
+              </div>
+              <div class="text-2xl font-bold text-slate-900">${todayVisits.length}</div>
+              <div class="text-[11px] text-slate-500 mt-1">${todayVisits.filter(v => v.status === 'selesai').length} selesai dilayani</div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-medium text-slate-500">Antrean Aktif</span>
+                <span class="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center"><i data-lucide="clock" class="w-4 h-4"></i></span>
+              </div>
+              <div class="text-2xl font-bold text-slate-900">${activeQueue.length}</div>
+              <div class="text-[11px] text-slate-500 mt-1">${todayVisits.filter(v => v.status === 'kasir').length} menunggu kasir</div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-medium text-slate-500">Omzet Hari Ini</span>
+                <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="wallet" class="w-4 h-4"></i></span>
+              </div>
+              <div class="text-xl lg:text-2xl font-bold text-slate-900 truncate">${rp(revTotal)}</div>
+              <div class="text-[11px] text-emerald-600 font-medium mt-1">${todayInvoices.length} transaksi lunas</div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-medium text-slate-500">Peringatan Bahan</span>
+                <span class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center"><i data-lucide="alert-triangle" class="w-4 h-4"></i></span>
+              </div>
+              <div class="text-2xl font-bold text-rose-600">${lowStock.length + nearExp.length}</div>
+              <div class="text-[11px] text-slate-500 mt-1">${lowStock.length} menipis · ${nearExp.length} ED ≤ 90 hr</div>
+            </div>
+          </div>
+
+          <!-- Charts Row -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <h2 class="text-sm font-bold text-slate-900">Tren Kunjungan 7 Hari Terakhir</h2>
+                  <p class="text-xs text-slate-500">Jumlah pasien terdaftar per hari (ilustrasi operasional)</p>
+                </div>
+                ${getTierRules().csv ? `<button onclick="exportReportCsv()" class="text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 shrink-0">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i> Ekspor CSV
+                </button>` : ''}
+              </div>
+              <div class="relative h-64">
+                <canvas id="visitChart"></canvas>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
+              <h2 class="text-sm font-bold text-slate-900">Komposisi Pendapatan</h2>
+              <p class="text-xs text-slate-500 mb-3">Tindakan Gigi, Lab Kimia Darah & Obat</p>
+              <div class="relative h-48 flex-1">
+                <canvas id="revChart"></canvas>
+              </div>
+              <div class="mt-3 pt-3 border-t border-slate-100 space-y-1.5 text-xs">
+                <div class="flex justify-between"><span class="text-slate-500">Tindakan Gigi</span><span class="font-semibold text-slate-800">${rp(revDental)}</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">Lab Kimia Darah</span><span class="font-semibold text-slate-800">${rp(revLab)}</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">Obat & Resep</span><span class="font-semibold text-slate-800">${rp(revMed)}</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Row: Live Queue & Stock Alerts -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h2 class="text-sm font-bold text-slate-900">Antrean Aktif Hari Ini</h2>
+                <button onclick="openView('pendaftaran')" class="text-xs font-semibold text-teal-600 hover:text-teal-700">Lihat Semua →</button>
+              </div>
+              <div class="divide-y divide-slate-100">
+                ${todayVisits.map(v => {
+                  const p = getPatient(v.patientId);
+                  let actionBtn = '';
+                  if (v.status === 'menunggu' && state.rbac[state.currentRole].pemeriksaan) {
+                    actionBtn = `<button onclick="jumpToExam('${v.id}')" class="text-[11px] font-semibold bg-amber-50 hover:bg-amber-100 text-amber-700 px-2.5 py-1.5 rounded-lg border border-amber-200">Periksa / Lab</button>`;
+                  } else if (v.status === 'dokter' && state.rbac[state.currentRole].tindakan) {
+                    actionBtn = `<button onclick="jumpToDental('${v.id}')" class="text-[11px] font-semibold bg-sky-50 hover:bg-sky-100 text-sky-700 px-2.5 py-1.5 rounded-lg border border-sky-200">Tindakan</button>`;
+                  } else if (v.status === 'kasir' && state.rbac[state.currentRole].kasir) {
+                    actionBtn = `<button onclick="jumpToCashier('${v.id}')" class="text-[11px] font-semibold bg-purple-50 hover:bg-purple-100 text-purple-700 px-2.5 py-1.5 rounded-lg border border-purple-200">Bayar</button>`;
+                  }
+                  return `
+                    <div class="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50/70">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <span class="font-semibold text-sm text-slate-900">${p.name}</span>
+                          <span class="text-[11px] font-mono text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">${p.rm}</span>
+                          ${statusBadge(v.status)}
+                        </div>
+                        <p class="text-xs text-slate-500 truncate mt-0.5">${v.time} · ${v.complaint}</p>
+                      </div>
+                      <div class="shrink-0">${actionBtn}</div>
+                    </div>`;
+                }).join('')}
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h2 class="text-sm font-bold text-slate-900">Peringatan Stok & ED</h2>
+                ${getTierRules().stok ? `<button onclick="openView('stok')" class="text-xs font-semibold text-teal-600 hover:text-teal-700">Kelola →</button>` : `<span class="text-[10px] font-semibold text-slate-400">Professional</span>`}
+              </div>
+              <div class="p-4 space-y-2.5">
+                ${state.inventory.filter(i => i.qty <= i.minQty || daysUntil(i.exp) <= 90).map(item => {
+                  const d = daysUntil(item.exp);
+                  const isLow = item.qty <= item.minQty;
+                  const isExp = d <= 90;
+                  return `
+                    <div class="p-3 rounded-xl border ${isExp ? 'bg-rose-50/70 border-rose-200' : 'bg-amber-50/70 border-amber-200'}">
+                      <div class="flex items-start justify-between gap-2">
+                        <div class="text-xs font-semibold text-slate-800">${item.name}</div>
+                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/80 text-slate-700 shrink-0">${item.loc}</span>
+                      </div>
+                      <div class="flex flex-wrap gap-1.5 mt-1.5 text-[11px]">
+                        ${isLow ? `<span class="text-amber-800 font-medium">Stok: ${item.qty} / min ${item.minQty} ${item.unit}</span>` : ''}
+                        ${isExp ? `<span class="text-rose-700 font-semibold">ED ${d} hari lagi (${item.exp})</span>` : ''}
+                      </div>
+                    </div>`;
+                }).join('') || `<p class="text-xs text-slate-500 text-center py-6">Semua stok aman & jauh dari kedaluwarsa.</p>`}
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function initDashboardCharts() {
+      const todayVisitsCount = state.visits.filter(v => v.date === TODAY).length;
+      const vCtx = document.getElementById('visitChart');
+      if (vCtx) {
+        visitChartInstance = new Chart(vCtx, {
+          type: 'bar',
+          data: {
+            labels: ['22 Des', '23 Des', '24 Des', '25 Des', '26 Des', '27 Des', 'Hari Ini'],
+            datasets: [{
+              label: 'Kunjungan Pasien',
+              data: [6, 9, 7, 5, 11, 8, todayVisitsCount],
+              backgroundColor: ['#99f6e4','#99f6e4','#99f6e4','#99f6e4','#99f6e4','#99f6e4','#0d9488'],
+              borderRadius: 8,
+              borderSkipped: false,
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#f1f5f9' } },
+              x: { grid: { display: false } }
+            }
+          }
+        });
+      }
+
+      const todayInvoices = state.invoices.filter(inv => inv.date === TODAY);
+      const revDental = todayInvoices.reduce((s, i) => s + i.dentalTotal, 0) || 1;
+      const revLab = todayInvoices.reduce((s, i) => s + i.labTotal, 0);
+      const revMed = todayInvoices.reduce((s, i) => s + i.medTotal, 0);
+
+      const rCtx = document.getElementById('revChart');
+      if (rCtx) {
+        revChartInstance = new Chart(rCtx, {
+          type: 'doughnut',
+          data: {
+            labels: ['Tindakan Gigi', 'Lab Kimia Darah', 'Obat & Resep'],
+            datasets: [{
+              data: [revDental, revLab, revMed],
+              backgroundColor: ['#0d9488', '#38bdf8', '#f59e0b'],
+              borderWidth: 2,
+              borderColor: '#ffffff',
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '66%',
+            plugins: {
+              legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } }
+            }
+          }
+        });
+      }
+    }
+
+    // =========================================================================
+    // 2. PENDAFTARAN & ANTREAN (Memisahkan Master Pasien & Riwayat Kunjungan)
+    // =========================================================================
+    function renderPendaftaran() {
+      const q = state.queueSearch.trim().toLowerCase();
+      const sortedVisits = [...state.visits]
+        .filter(v => {
+          if (state.queueFilter === 'hari_ini' && v.date !== TODAY) return false;
+          if (state.queueFilter === 'sebelumnya' && v.date === TODAY) return false;
+          if (q) {
+            const p = getPatient(v.patientId);
+            return p.name.toLowerCase().includes(q) || p.rm.toLowerCase().includes(q) || p.phone.includes(q) || v.complaint.toLowerCase().includes(q);
+          }
+          return true;
+        })
+        .sort((a, b) => {
+          if (a.date === TODAY && b.date !== TODAY) return -1;
+          if (a.date !== TODAY && b.date === TODAY) return 1;
+          return (b.date + b.time).localeCompare(a.date + a.time);
+        });
+
+      return `
+        <div class="fade-in grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Form Pendaftaran -->
+          <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden self-start">
+            <div class="flex border-b border-slate-100 bg-slate-50/70">
+              <button onclick="state.regTab='baru'; renderView()" class="flex-1 py-3 text-xs font-semibold transition border-b-2 ${state.regTab === 'baru' ? 'border-teal-600 text-teal-700 bg-white' : 'border-transparent text-slate-500 hover:text-slate-700'}">Pasien Baru</button>
+              <button onclick="state.regTab='lama'; renderView()" class="flex-1 py-3 text-xs font-semibold transition border-b-2 ${state.regTab === 'lama' ? 'border-teal-600 text-teal-700 bg-white' : 'border-transparent text-slate-500 hover:text-slate-700'}">Pasien Lama</button>
+            </div>
+            <div class="p-5">
+              ${state.regTab === 'baru' ? `
+                <form onsubmit="submitNewPatient(event)" class="space-y-3">
+                  <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Nama Lengkap *</label>
+                    <input id="new-name" required placeholder="Contoh: Hendra Kusuma" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                  </div>
+                  <div class="grid grid-cols-2 gap-3">
+                    <div>
+                      <label class="block text-xs font-medium text-slate-600 mb-1">Tanggal Lahir *</label>
+                      <input id="new-dob" type="date" required value="1995-01-15" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium text-slate-600 mb-1">Jenis Kelamin</label>
+                      <select id="new-gender" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                        <option value="L">Laki-laki</option>
+                        <option value="P">Perempuan</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-2 gap-3">
+                    <div>
+                      <label class="block text-xs font-medium text-slate-600 mb-1">No. WhatsApp *</label>
+                      <input id="new-phone" required placeholder="0812xxxxxxxx" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium text-slate-600 mb-1">Alergi Obat</label>
+                      <input id="new-allergy" placeholder="Contoh: Penisilin" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Riwayat Penyakit Penyerta</label>
+                    <input id="new-history" placeholder="Hipertensi, diabetes, dll. (opsional)" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Keluhan Utama *</label>
+                    <textarea id="new-complaint" required rows="2" placeholder="Tuliskan keluhan gigi pasien..." class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+                  </div>
+                  <button type="submit" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm py-2.5 rounded-xl transition shadow-sm flex items-center justify-center gap-2">
+                    <i data-lucide="user-plus" class="w-4 h-4"></i> Daftarkan & Buat No. RM
+                  </button>
+                </form>
+              ` : `
+                <form onsubmit="submitExistingPatientVisit(event)" class="space-y-3">
+                  <div class="relative">
+                    <label for="old-patient-search" class="block text-xs font-medium text-slate-600 mb-1">Cari Pasien Lama (Nama / No. RM / No. WA) *</label>
+                    <div class="relative">
+                      <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                      <input id="old-patient-search" type="text" autocomplete="off" value="${state.oldPatientQuery}" oninput="handleOldPatientSearch(this.value)" placeholder="Ketik nama, KG-2026-..., atau 4 digit HP..." class="w-full text-sm border border-slate-200 rounded-lg pl-9 pr-8 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                      ${state.oldPatientQuery ? `<button type="button" onclick="clearOldPatientSearch()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600" aria-label="Hapus pencarian"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>` : ''}
+                    </div>
+                    <div id="old-patient-results" class="mt-1.5 border border-slate-200 rounded-xl bg-white shadow-sm max-h-48 overflow-y-auto scroll-thin divide-y divide-slate-100"></div>
+                  </div>
+                  <div id="old-patient-preview" class="p-3 rounded-xl bg-teal-50/50 border border-teal-200 text-xs space-y-1"></div>
+                  <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Keluhan Kunjungan Baru *</label>
+                    <textarea id="old-complaint" required rows="2" placeholder="Keluhan baru tidak akan menimpa riwayat lama..." class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+                  </div>
+                  <button type="submit" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm py-2.5 rounded-xl transition shadow-sm flex items-center justify-center gap-2">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i> Tambah Kunjungan ke Antrean
+                  </button>
+                </form>
+              `}
+            </div>
+          </div>
+
+          <!-- Daftar Antrean & Riwayat Kunjungan -->
+          <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg self-start">
+                <button onclick="state.queueFilter='hari_ini'; renderView()" class="px-2.5 py-1 rounded-md text-xs font-semibold transition ${state.queueFilter==='hari_ini' ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-600'}">Hari Ini</button>
+                <button onclick="state.queueFilter='semua'; renderView()" class="px-2.5 py-1 rounded-md text-xs font-semibold transition ${state.queueFilter==='semua' ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-600'}">Semua</button>
+                <button onclick="state.queueFilter='sebelumnya'; renderView()" class="px-2.5 py-1 rounded-md text-xs font-semibold transition ${state.queueFilter==='sebelumnya' ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-600'}">Sebelumnya</button>
+              </div>
+              <div class="flex items-center gap-2 flex-1 sm:justify-end">
+                <div class="relative flex-1 sm:max-w-[200px]">
+                  <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                  <input value="${state.queueSearch}" oninput="state.queueSearch=this.value; renderView()" placeholder="Cari nama / No. RM..." class="w-full text-xs border border-slate-200 rounded-lg pl-8 pr-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                </div>
+                ${getTierRules().csv ? `<button type="button" onclick="openImportPatientsModal()" class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-lg inline-flex items-center gap-1.5 shrink-0" title="Impor data pasien lama dari CSV">
+                  <i data-lucide="upload" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">Impor CSV</span>
+                </button>` : ''}
+              </div>
+            </div>
+            <div class="divide-y divide-slate-100">
+              ${sortedVisits.map(v => {
+                const p = getPatient(v.patientId);
+                const isToday = v.date === TODAY;
+                return `
+                  <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70">
+                    <div class="min-w-0 space-y-1">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="font-semibold text-sm text-slate-900">${p.name}</span>
+                        <span class="text-[11px] font-mono text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">${p.rm}</span>
+                        ${isToday ? `<span class="text-[10px] font-bold bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full">Hari Ini · ${v.time}</span>` : `<span class="text-[10px] text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">${v.date} · ${v.time}</span>`}
+                        ${statusBadge(v.status)}
+                      </div>
+                      <p class="text-xs text-slate-600">${v.complaint}</p>
+                      <div class="text-[11px] text-slate-400">Alergi: <span class="${p.allergy && p.allergy !== 'Tidak ada' ? 'text-rose-600 font-semibold' : ''}">${p.allergy || 'Tidak ada'}</span> · ${calcAge(p.dob)} · WA: ${p.phone}</div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      <button onclick="showPatientHistory('${p.id}')" class="text-[11px] font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 px-2.5 py-1.5 rounded-lg">Riwayat</button>
+                      ${v.status === 'menunggu' && state.rbac[state.currentRole].pemeriksaan ? `<button onclick="jumpToExam('${v.id}')" class="text-[11px] font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 px-2.5 py-1.5 rounded-lg">Periksa</button>` : ''}
+                    </div>
+                  </div>`;
+              }).join('') || `<div class="p-8 text-center text-xs text-slate-400">Belum ada data kunjungan yang sesuai filter.</div>`}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function handleOldPatientSearch(val) {
+      state.oldPatientQuery = val;
+      updateOldPatientMatches();
+    }
+
+    function clearOldPatientSearch() {
+      state.oldPatientQuery = '';
+      const inp = document.getElementById('old-patient-search');
+      if (inp) { inp.value = ''; inp.focus(); }
+      updateOldPatientMatches();
+    }
+
+    function selectOldPatient(patientId) {
+      state.selectedOldPatientId = patientId;
+      updateOldPatientMatches();
+    }
+
+    function updateOldPatientMatches() {
+      const listEl = document.getElementById('old-patient-results');
+      if (!listEl) return;
+      const q = (state.oldPatientQuery || '').trim().toLowerCase();
+      const matches = state.patients.filter(p => {
+        if (!q) return true;
+        return p.name.toLowerCase().includes(q) || p.rm.toLowerCase().includes(q) || (p.phone || '').includes(q);
+      });
+      const shown = matches.slice(0, 8);
+      if (!shown.length) {
+        listEl.innerHTML = `<div class="p-3 text-center text-xs text-slate-400">Pasien tidak ditemukan untuk "${q}".</div>`;
+      } else {
+        listEl.innerHTML = shown.map(p => {
+          const isSel = p.id === state.selectedOldPatientId;
+          const cnt = state.visits.filter(v => v.patientId === p.id).length;
+          return `
+            <button type="button" onclick="selectOldPatient('${p.id}')" class="w-full text-left px-3 py-2.5 flex items-center justify-between gap-2 transition ${isSel ? 'bg-teal-50' : 'hover:bg-slate-50'}">
+              <div class="min-w-0">
+                <div class="text-xs font-semibold text-slate-900 truncate">${p.name} <span class="font-mono font-normal text-[10px] text-slate-500 ml-1">${p.rm}</span></div>
+                <div class="text-[11px] text-slate-500 truncate">WA: ${p.phone} · ${calcAge(p.dob)}</div>
+              </div>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${isSel ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-600'}">${isSel ? 'Dipilih' : cnt + 'x kunjg.'}</span>
+            </button>`;
+        }).join('') + (matches.length > 8 ? `<div class="px-3 py-1.5 text-[10px] text-center text-slate-400 bg-slate-50">Menampilkan 8 dari ${matches.length} hasil — ketik lebih spesifik.</div>` : '');
+      }
+      previewOldPatient(state.selectedOldPatientId || (shown[0] && shown[0].id));
+    }
+
+    function previewOldPatient(patientId) {
+      const box = document.getElementById('old-patient-preview');
+      if (!box) return;
+      const p = state.patients.find(x => x.id === patientId);
+      if (!p) {
+        box.innerHTML = `<div class="text-slate-500">Pilih pasien dari hasil pencarian di atas.</div>`;
+        return;
+      }
+      const prevVisits = state.visits.filter(v => v.patientId === patientId);
+      box.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div class="font-semibold text-slate-900">${p.name} <span class="text-slate-500 font-mono font-normal text-[10px]">${p.rm}</span></div>
+          <button type="button" onclick="showPatientHistory('${p.id}')" class="text-[10px] font-semibold text-teal-700 hover:underline shrink-0">Lihat Riwayat (${prevVisits.length}x)</button>
+        </div>
+        <div class="text-slate-600">Alergi: <span class="${p.allergy !== 'Tidak ada' ? 'text-rose-600 font-semibold' : ''}">${p.allergy || 'Tidak ada'}</span> · Riwayat: ${p.history || '-'}</div>
+        <div class="text-[11px] text-teal-700 font-medium">Terpilih untuk kunjungan baru (${calcAge(p.dob)}, ${p.gender === 'L' ? 'L' : 'P'})</div>
+      `;
+    }
+
+    function submitNewPatient(e) {
+      e.preventDefault();
+      state.lastRmSeq += 1;
+      state.lastVisitSeq += 1;
+      const pId = 'P' + Date.now();
+      const rm = `KG-2026-${String(state.lastRmSeq).padStart(4, '0')}`;
+      const name = document.getElementById('new-name').value.trim();
+      const nowTime = new Date().toTimeString().slice(0, 5);
+      state.patients.unshift({
+        id: pId, rm, name,
+        dob: document.getElementById('new-dob').value,
+        gender: document.getElementById('new-gender').value,
+        phone: document.getElementById('new-phone').value.trim(),
+        allergy: document.getElementById('new-allergy').value.trim() || 'Tidak ada',
+        history: document.getElementById('new-history').value.trim() || 'Tidak ada',
+        address: '-',
+      });
+      state.visits.unshift({
+        id: 'V' + state.lastVisitSeq, patientId: pId, date: TODAY, time: nowTime, status: 'menunggu',
+        complaint: document.getElementById('new-complaint').value.trim(),
+        vitals: null, labResults: [], odontogram: {}, treatments: [], medicines: [],
+        doctorNote: '', paid: false, invoiceId: null, payMethod: null, paidAt: null,
+      });
+      state.queueFilter = 'hari_ini';
+      renderSidebar();
+      renderView();
+      const newVisitId = 'V' + state.lastVisitSeq;
+      apiPost('createPatientAndVisit', { patientId: pId, rm, visitId: newVisitId, name, dob: document.getElementById('new-dob').value, gender: document.getElementById('new-gender').value, phone: document.getElementById('new-phone').value.trim(), allergy: document.getElementById('new-allergy').value.trim() || 'Tidak ada', history: document.getElementById('new-history').value.trim() || 'Tidak ada', complaint: document.getElementById('new-complaint').value.trim() });
+      showToast(`Pasien baru ${name} (${rm}) masuk antrean!`, 'success');
+    }
+
+    function submitExistingPatientVisit(e) {
+      e.preventDefault();
+      const pId = state.selectedOldPatientId;
+      const p = state.patients.find(x => x.id === pId);
+      if (!p) { showToast('Pilih pasien lama dari hasil pencarian terlebih dahulu.', 'warning'); return; }
+      state.lastVisitSeq += 1;
+      const nowTime = new Date().toTimeString().slice(0, 5);
+      state.visits.unshift({
+        id: 'V' + state.lastVisitSeq, patientId: pId, date: TODAY, time: nowTime, status: 'menunggu',
+        complaint: document.getElementById('old-complaint').value.trim(),
+        vitals: null, labResults: [], odontogram: {}, treatments: [], medicines: [],
+        doctorNote: '', paid: false, invoiceId: null, payMethod: null, paidAt: null,
+      });
+      state.queueFilter = 'hari_ini';
+      renderSidebar();
+      renderView();
+      apiPost('createVisit', { visitId: 'V' + state.lastVisitSeq, patientId: pId, complaint: document.getElementById('old-complaint').value.trim() });
+      showToast(`Kunjungan baru untuk ${p.name} ditambahkan tanpa menimpa riwayat lama.`, 'success');
+    }
+
+
+    // =========================================================================
+    // IMPOR CSV DATA PASIEN LAMA (Template, Validasi Duplikat & Batch API)
+    // =========================================================================
+    let pendingImportRows = [];
+
+    function downloadPatientCsvTemplate() {
+      const headers = ['rm', 'name', 'dob', 'gender', 'phone', 'address', 'allergy', 'history'];
+      const sample = [
+        ['KG-2025-0001', 'Budi Santoso', '1989-04-12', 'L', '081234567890', 'Jl. Merdeka No. 5', 'Tidak ada', 'Hipertensi'],
+        ['', 'Siti Rahma', '1994-09-21', 'P', '082198765432', 'Jl. Pemuda No. 18', 'Penisilin', 'Tidak ada'],
+      ];
+      const csv = [headers.join(','), ...sample.map(r => r.map(v => '"' + v + '"').join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'template_impor_pasien_dentacare.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Template CSV pasien berhasil diunduh.', 'success');
+    }
+
+    function parseCsvLine_(line, delim) {
+      const out = [];
+      let cur = '', inQ = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+          else inQ = !inQ;
+        } else if (ch === delim && !inQ) {
+          out.push(cur.trim()); cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      out.push(cur.trim());
+      return out;
+    }
+
+    function openImportPatientsModal() {
+      pendingImportRows = [];
+      openModal('Impor Data Pasien Lama (CSV)', `
+        <div class="space-y-3 text-xs">
+          <div class="p-3 rounded-xl bg-teal-50/70 border border-teal-200 text-teal-900 space-y-1.5">
+            <div class="font-semibold">Format Kolom: <code>rm, name, dob, gender, phone, address, allergy, history</code></div>
+            <div class="text-[11px] text-teal-800">Kolom <code>rm</code> boleh dikosongkan (sistem akan membuat No. RM otomatis). Baris duplikat berdasarkan No. RM atau No. WA akan dilewati.</div>
+            <button type="button" onclick="downloadPatientCsvTemplate()" class="mt-1 inline-flex items-center gap-1.5 bg-white border border-teal-300 text-teal-700 hover:bg-teal-100 px-2.5 py-1.5 rounded-lg font-semibold text-[11px]">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> Unduh Template CSV
+            </button>
+          </div>
+          <div>
+            <label for="csv-patient-file" class="block font-semibold text-slate-700 mb-1">Pilih File CSV</label>
+            <input id="csv-patient-file" type="file" accept=".csv,text/csv" onchange="handlePatientCsvFile(event)" class="w-full text-xs border border-slate-200 rounded-lg p-2 bg-slate-50" />
+          </div>
+          <div id="csv-import-preview" class="text-[11px] text-slate-500">Belum ada file dipilih.</div>
+        </div>
+      `, `
+        <button type="button" onclick="closeModal()" class="px-3 py-2 text-xs font-medium bg-white border border-slate-200 rounded-lg">Batal</button>
+        <button type="button" id="btn-confirm-import" disabled onclick="confirmImportPatients()" class="px-4 py-2 text-xs font-semibold bg-teal-600 disabled:bg-slate-300 text-white rounded-lg">Impor Sekarang</button>
+      `, 'max-w-xl');
+    }
+
+    function handlePatientCsvFile(e) {
+      const file = e.target.files && e.target.files[0];
+      const prevEl = document.getElementById('csv-import-preview');
+      const btn = document.getElementById('btn-confirm-import');
+      if (!file || !prevEl) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = String(reader.result || '').replace(/^\uFEFF/, '');
+        const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        if (lines.length < 2) {
+          prevEl.innerHTML = '<span class="text-rose-600 font-medium">File CSV kosong atau tidak memiliki baris data.</span>';
+          if (btn) btn.disabled = true;
+          return;
+        }
+        const delim = (lines[0].split(';').length > lines[0].split(',').length) ? ';' : ',';
+        const headers = parseCsvLine_(lines[0], delim).map(h => h.toLowerCase());
+        const idx = (k) => headers.indexOf(k);
+        if (idx('name') === -1) {
+          prevEl.innerHTML = '<span class="text-rose-600 font-medium">Kolom wajib <code>name</code> tidak ditemukan pada baris header CSV.</span>';
+          if (btn) btn.disabled = true;
+          return;
+        }
+        const seenRm = new Set(state.patients.map(p => (p.rm || '').toLowerCase()).filter(Boolean));
+        const seenPhone = new Set(state.patients.map(p => (p.phone || '').replace(/\D/g, '')).filter(Boolean));
+        const valid = [];
+        let dupCount = 0;
+        for (let i = 1; i < lines.length; i++) {
+          const cols = parseCsvLine_(lines[i], delim);
+          const name = (cols[idx('name')] || '').trim();
+          if (!name) continue;
+          const rm = idx('rm') >= 0 ? (cols[idx('rm')] || '').trim() : '';
+          const phone = idx('phone') >= 0 ? (cols[idx('phone')] || '').trim() : '';
+          const digits = phone.replace(/\D/g, '');
+          if ((rm && seenRm.has(rm.toLowerCase())) || (digits && seenPhone.has(digits))) {
+            dupCount++; continue;
+          }
+          if (rm) seenRm.add(rm.toLowerCase());
+          if (digits) seenPhone.add(digits);
+          valid.push({
+            rm,
+            name,
+            dob: idx('dob') >= 0 ? (cols[idx('dob')] || '') : '',
+            gender: idx('gender') >= 0 ? ((cols[idx('gender')] || 'L').toUpperCase().slice(0, 1) === 'P' ? 'P' : 'L') : 'L',
+            phone,
+            address: idx('address') >= 0 ? (cols[idx('address')] || '-') : '-',
+            allergy: idx('allergy') >= 0 ? (cols[idx('allergy')] || 'Tidak ada') : 'Tidak ada',
+            history: idx('history') >= 0 ? (cols[idx('history')] || 'Tidak ada') : 'Tidak ada',
+          });
+        }
+        pendingImportRows = valid;
+        if (btn) btn.disabled = valid.length === 0;
+        prevEl.innerHTML = `
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
+            <div class="flex flex-wrap gap-3 font-semibold">
+              <span class="text-emerald-700">Siap diimpor: ${valid.length} pasien</span>
+              <span class="text-amber-700">Duplikat dilewati: ${dupCount}</span>
+            </div>
+            ${valid.length ? `<div class="max-h-36 overflow-y-auto scroll-thin border-t border-slate-200 pt-2 space-y-1">
+              ${valid.slice(0, 10).map(r => `<div class="flex justify-between gap-2 text-[11px]"><span class="font-medium text-slate-800 truncate">${r.name}</span><span class="text-slate-500 font-mono shrink-0">${r.rm || '(Auto RM)'} · ${r.phone || '-'}</span></div>`).join('')}
+              ${valid.length > 10 ? `<div class="text-[10px] text-slate-400">...dan ${valid.length - 10} pasien lainnya.</div>` : ''}
+            </div>` : ''}
+          </div>`;
+      };
+      reader.readAsText(file);
+    }
+
+    async function confirmImportPatients() {
+      if (!pendingImportRows.length) return;
+      const btn = document.getElementById('btn-confirm-import');
+      if (btn) btn.disabled = true;
+
+      const apiUrl = getApiUrl();
+      let addedCount = 0;
+      if (apiUrl) {
+        const res = await apiPost('importPatients', { patients: pendingImportRows });
+        if (res && res.ok) {
+          addedCount = res.added || 0;
+          await syncFromServer();
+        }
+      } else {
+        pendingImportRows.forEach((pt, idx) => {
+          let rm = pt.rm;
+          if (!rm) {
+            state.lastRmSeq += 1;
+            rm = `KG-2026-${String(state.lastRmSeq).padStart(4, '0')}`;
+          }
+          state.patients.unshift({
+            id: 'P' + Date.now() + '_' + idx,
+            rm, name: pt.name, dob: pt.dob || '1990-01-01', gender: pt.gender || 'L',
+            phone: pt.phone || '-', address: pt.address || '-',
+            allergy: pt.allergy || 'Tidak ada', history: pt.history || 'Tidak ada',
+          });
+          addedCount++;
+        });
+      }
+      pendingImportRows = [];
+      closeModal();
+      renderView();
+      showToast(`${addedCount} data pasien lama berhasil diimpor!`, 'success');
+    }
+
+    function showPatientHistory(patientId) {
+      const p = getPatient(patientId);
+      const list = state.visits.filter(v => v.patientId === patientId);
+      openModal(`Riwayat Kunjungan — ${p.name} (${p.rm})`, `
+        <div class="space-y-3">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+            <div><span class="text-slate-500">Alergi:</span> <strong class="${p.allergy !== 'Tidak ada' ? 'text-rose-600' : 'text-slate-800'}">${p.allergy}</strong></div>
+            <div><span class="text-slate-500">Penyakit Penyerta:</span> <strong>${p.history || '-'}</strong></div>
+          </div>
+          ${list.map(v => `
+            <div class="p-3.5 rounded-xl border border-slate-200 space-y-1.5 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-slate-800">${v.date} · ${v.time}</span>
+                ${statusBadge(v.status)}
+              </div>
+              <div><span class="text-slate-500">Keluhan:</span> ${v.complaint}</div>
+              ${v.vitals ? `<div><span class="text-slate-500">TTV:</span> TD ${v.vitals.sys}/${v.vitals.dia} mmHg · Nadi ${v.vitals.pulse}x/m · Suhu ${v.vitals.temp}°C</div>` : ''}
+              ${v.labResults.length ? `<div><span class="text-slate-500">Lab:</span> ${v.labResults.map(r => `${getLab(r.labId)?.name}: <strong>${r.value}</strong> (${r.flag})`).join(', ')}</div>` : ''}
+              ${v.treatments.length ? `<div><span class="text-slate-500">Tindakan:</span> ${v.treatments.map(t => `${t.name} [${t.tooth}]`).join(', ')}</div>` : ''}
+              ${v.doctorNote ? `<div class="text-slate-600 italic">"${v.doctorNote}"</div>` : ''}
+            </div>
+          `).join('')}
+        </div>
+      `, `<button onclick="closeModal()" class="px-4 py-2 text-xs font-semibold bg-slate-800 text-white rounded-lg">Tutup</button>`);
+    }
+
+    function jumpToExam(visitId) { state.selectedVisitForExam = visitId; openView('pemeriksaan'); }
+    function jumpToDental(visitId) { state.selectedVisitForDental = visitId; openView('tindakan'); }
+    function jumpToCashier(visitId) { state.selectedVisitForCashier = visitId; state.cashierTab = 'siap_bayar'; openView('kasir'); }
+
+    // =========================================================================
+    // 3. PEMERIKSAAN SEDERHANA & LAB KIMIA DARAH
+    // =========================================================================
+    function renderPemeriksaan() {
+      const candidates = state.visits.filter(v => v.date === TODAY && ['menunggu', 'pemeriksaan', 'dokter'].includes(v.status));
+      if (!state.selectedVisitForExam && candidates.length) {
+        state.selectedVisitForExam = candidates[0].id;
+      }
+      const visit = state.visits.find(v => v.id === state.selectedVisitForExam);
+      const p = visit ? getPatient(visit.patientId) : null;
+      const vt = visit?.vitals || { sys: '', dia: '', pulse: '', temp: '' };
+      const bpWarning = vt.sys >= 140 || vt.dia >= 90;
+
+      return `
+        <div class="fade-in grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden self-start">
+            <div class="px-4 py-3.5 border-b border-slate-100 bg-slate-50/70">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Pilih Pasien Antrean</h2>
+            </div>
+            <div class="divide-y divide-slate-100">
+              ${candidates.map(v => {
+                const pt = getPatient(v.patientId);
+                const sel = v.id === state.selectedVisitForExam;
+                return `
+                  <button onclick="state.selectedVisitForExam='${v.id}'; renderView()" class="w-full text-left px-4 py-3.5 transition ${sel ? 'bg-teal-50 border-l-4 border-teal-600' : 'hover:bg-slate-50 border-l-4 border-transparent'}">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-sm font-semibold text-slate-900 truncate">${pt.name}</span>
+                      ${statusBadge(v.status)}
+                    </div>
+                    <div class="text-[11px] text-slate-500 mt-0.5 truncate">${v.time} · ${v.complaint}</div>
+                  </button>`;
+              }).join('') || `<div class="p-6 text-center text-xs text-slate-400">Tidak ada pasien menunggu asesmen.</div>`}
+            </div>
+          </div>
+
+          <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            ${!visit ? `<div class="p-10 text-center text-sm text-slate-400">Pilih pasien di panel kiri untuk mencatat keluhan, cek tensi & lab kimia darah.</div>` : `
+              <div class="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h2 class="text-base font-bold text-slate-900">${p.name}</h2>
+                    <span class="text-xs font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded">${p.rm}</span>
+                  </div>
+                  <div class="text-xs text-slate-500 mt-0.5">Alergi: <strong class="${p.allergy !== 'Tidak ada' ? 'text-rose-600' : 'text-slate-700'}">${p.allergy}</strong> · Riwayat: ${p.history}</div>
+                </div>
+                ${(getTierRules().lab && visit.labResults.length) ? `<button onclick="previewLabReport('${visit.id}')" class="text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-lg inline-flex items-center gap-1.5"><i data-lucide="printer" class="w-3.5 h-3.5"></i> Cetak Hasil Lab</button>` : ''}
+              </div>
+
+              <form onsubmit="saveExamData(event, '${visit.id}')" class="p-5 space-y-5">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1.5">Keluhan Utama</label>
+                  <textarea id="exam-complaint" rows="2" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500">${visit.complaint}</textarea>
+                </div>
+
+                <div>
+                  <div class="flex items-center justify-between mb-2">
+                    <label class="text-xs font-semibold text-slate-700">Cek Tensi & Tanda Vital (TTV)</label>
+                    <span id="bp-alert" class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${bpWarning ? 'bg-rose-100 text-rose-700' : 'hidden'}">⚠ Tensi Tinggi — Waspada Anestesi/Cabut</span>
+                  </div>
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div>
+                      <label class="block text-[11px] text-slate-500 mb-1">Sistol (mmHg)</label>
+                      <input id="exam-sys" type="number" oninput="checkBpLive()" value="${vt.sys}" placeholder="120" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-teal-500 outline-none" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] text-slate-500 mb-1">Diastol (mmHg)</label>
+                      <input id="exam-dia" type="number" oninput="checkBpLive()" value="${vt.dia}" placeholder="80" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-teal-500 outline-none" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] text-slate-500 mb-1">Nadi (x/mnt)</label>
+                      <input id="exam-pulse" type="number" value="${vt.pulse}" placeholder="78" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-teal-500 outline-none" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] text-slate-500 mb-1">Suhu (°C)</label>
+                      <input id="exam-temp" type="number" step="0.1" value="${vt.temp}" placeholder="36.5" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-teal-500 outline-none" />
+                    </div>
+                  </div>
+                </div>
+
+                ${!getTierRules().lab ? `
+                  <div class="p-4 rounded-xl bg-slate-50 border border-dashed border-slate-300 flex items-center gap-3 text-xs text-slate-600">
+                    <div class="w-9 h-9 rounded-lg bg-slate-200 text-slate-500 flex items-center justify-center shrink-0"><i data-lucide="lock" class="w-4 h-4"></i></div>
+                    <div>
+                      <div class="font-semibold text-slate-800">Modul Lab Kimia Darah Terkunci (Paket Basic)</div>
+                      <div class="text-[11px] text-slate-500">Upgrade ke paket <strong>Professional</strong> atau <strong>Enterprise</strong> untuk mencatat GDS, Asam Urat, Kolesterol &amp; cetak hasil lab.</div>
+                    </div>
+                  </div>
+                ` : `
+                <div>
+                  <div class="flex items-center justify-between mb-2">
+                    <label class="text-xs font-semibold text-slate-700">Lab Kimia Darah (Opsional)</label>
+                    <span class="text-[11px] text-slate-400">Otomatis flag Normal / Tinggi / Rendah</span>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    ${LAB_MASTER.map(l => {
+                      const existing = visit.labResults.find(r => r.labId === l.id);
+                      const val = existing ? existing.value : '';
+                      const flag = existing ? existing.flag : '';
+                      const flagCls = flag === 'Tinggi' ? 'bg-rose-100 text-rose-700' : (flag === 'Rendah' ? 'bg-amber-100 text-amber-700' : (flag === 'Normal' ? 'bg-emerald-100 text-emerald-700' : 'hidden'));
+                      return `
+                        <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1.5">
+                          <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-semibold text-slate-800">${l.name}</span>
+                            <span class="text-[10px] font-medium text-teal-700">${rp(l.price)}</span>
+                          </div>
+                          <div class="text-[10px] text-slate-500">Rujukan: ${l.min}–${l.max} ${l.unit}</div>
+                          <div class="flex items-center gap-2">
+                            <input id="lab-val-${l.id}" type="number" step="0.1" value="${val}" oninput="updateLabFlag('${l.id}')" placeholder="Kosongkan jika tidak dicek" class="flex-1 min-w-0 text-xs bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-teal-500 outline-none" />
+                            <span id="lab-flag-${l.id}" class="text-[10px] font-bold px-2 py-1 rounded-full shrink-0 ${flagCls}">${flag}</span>
+                          </div>
+                        </div>`;
+                    }).join('')}
+                  </div>
+                </div>
+                `}
+
+                <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row justify-end gap-2">
+                  <button type="submit" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold px-5 py-2.5 rounded-xl transition shadow-sm inline-flex items-center justify-center gap-2">
+                    <i data-lucide="arrow-right-circle" class="w-4 h-4"></i> Simpan & Lanjut ke Dokter Gigi
+                  </button>
+                </div>
+              </form>
+            `}
+          </div>
+        </div>`;
+    }
+
+    function checkBpLive() {
+      const sys = Number(document.getElementById('exam-sys')?.value || 0);
+      const dia = Number(document.getElementById('exam-dia')?.value || 0);
+      const badge = document.getElementById('bp-alert');
+      if (!badge) return;
+      if (sys >= 140 || dia >= 90) {
+        badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700';
+      } else {
+        badge.className = 'hidden';
+      }
+    }
+
+    function updateLabFlag(labId) {
+      const lm = getLab(labId);
+      const raw = document.getElementById(`lab-val-${labId}`)?.value;
+      const el = document.getElementById(`lab-flag-${labId}`);
+      if (!el || !lm) return;
+      if (raw === '' || raw === undefined) { el.className = 'hidden'; return; }
+      const num = Number(raw);
+      let flag = 'Normal', cls = 'bg-emerald-100 text-emerald-700';
+      if (num > lm.max) { flag = 'Tinggi'; cls = 'bg-rose-100 text-rose-700'; }
+      else if (num < lm.min) { flag = 'Rendah'; cls = 'bg-amber-100 text-amber-700'; }
+      el.textContent = flag;
+      el.className = `text-[10px] font-bold px-2 py-1 rounded-full shrink-0 ${cls}`;
+    }
+
+    function saveExamData(e, visitId) {
+      e.preventDefault();
+      const visit = state.visits.find(v => v.id === visitId);
+      if (!visit) return;
+      visit.complaint = document.getElementById('exam-complaint').value.trim();
+      const sys = Number(document.getElementById('exam-sys').value);
+      const dia = Number(document.getElementById('exam-dia').value);
+      const pulse = Number(document.getElementById('exam-pulse').value) || 0;
+      const temp = Number(document.getElementById('exam-temp').value) || 0;
+      if (sys || dia) visit.vitals = { sys, dia, pulse, temp };
+
+      const labs = [];
+      if (getTierRules().lab) LAB_MASTER.forEach(l => {
+        const raw = document.getElementById(`lab-val-${l.id}`)?.value;
+        if (raw !== '' && raw !== undefined) {
+          const val = Number(raw);
+          const flag = val > l.max ? 'Tinggi' : (val < l.min ? 'Rendah' : 'Normal');
+          labs.push({ labId: l.id, value: val, flag });
+        }
+      });
+      visit.labResults = labs;
+      visit.status = 'dokter';
+      state.selectedVisitForDental = visit.id;
+      renderSidebar();
+      renderView();
+      apiPost('saveExam', { visitId: visit.id, complaint: visit.complaint, vitals: visit.vitals, labResults: visit.labResults });
+      showToast('Pemeriksaan & hasil lab tersimpan. Pasien masuk Ruang Dokter.', 'success');
+    }
+
+    function previewLabReport(visitId) {
+      const v = state.visits.find(x => x.id === visitId);
+      const p = getPatient(v.patientId);
+      openModal('Pratinjau Hasil Lab Kimia Darah', `
+        <div id="print-area" class="text-xs space-y-3">
+          <div class="text-center border-b border-slate-200 pb-3">
+            <div class="font-bold text-sm text-slate-900">${(state.clinic.name || 'DentaCare').toUpperCase()}</div>
+            <div class="text-slate-500">Laporan Hasil Pemeriksaan Lab Kimia Darah</div>
+          </div>
+          <div class="grid grid-cols-2 gap-1 text-[11px]">
+            <div>Pasien: <strong>${p.name}</strong></div>
+            <div class="text-right">No. RM: <strong>${p.rm}</strong></div>
+            <div>Tanggal: ${v.date} · ${v.time}</div>
+            <div class="text-right">Tensi: ${v.vitals ? `${v.vitals.sys}/${v.vitals.dia} mmHg` : '-'}</div>
+          </div>
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-y border-slate-300 text-[11px] bg-slate-50">
+                <th class="py-1.5 px-2">Pemeriksaan</th>
+                <th class="py-1.5 px-2">Hasil</th>
+                <th class="py-1.5 px-2">Rujukan</th>
+                <th class="py-1.5 px-2 text-right">Status</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${v.labResults.map(r => {
+                const l = getLab(r.labId);
+                return `<tr>
+                  <td class="py-2 px-2 font-medium">${l.name}</td>
+                  <td class="py-2 px-2 font-bold">${r.value} ${l.unit}</td>
+                  <td class="py-2 px-2 text-slate-500">${l.min}–${l.max}</td>
+                  <td class="py-2 px-2 text-right font-bold ${r.flag==='Tinggi'?'text-rose-600':(r.flag==='Rendah'?'text-amber-600':'text-emerald-600')}">${r.flag}</td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `, `
+        <button onclick="closeModal()" class="px-3 py-2 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-lg">Tutup</button>
+        <button onclick="window.print()" class="px-4 py-2 text-xs font-semibold bg-teal-600 text-white rounded-lg inline-flex items-center gap-1.5"><i data-lucide="printer" class="w-3.5 h-3.5"></i> Cetak</button>
+      `);
+    }
+
+    // =========================================================================
+    // 4. TINDAKAN GIGI & ODONTOGRAM FDI (11–48)
+    // =========================================================================
+    function renderTindakan() {
+      const candidates = state.visits.filter(v => v.date === TODAY && ['dokter', 'menunggu', 'kasir'].includes(v.status));
+      if (!state.selectedVisitForDental && candidates.length) {
+        const docFirst = candidates.find(v => v.status === 'dokter');
+        state.selectedVisitForDental = (docFirst || candidates[0]).id;
+      }
+      const visit = state.visits.find(v => v.id === state.selectedVisitForDental);
+      const p = visit ? getPatient(visit.patientId) : null;
+
+      const upperRight = ['18','17','16','15','14','13','12','11'];
+      const upperLeft  = ['21','22','23','24','25','26','27','28'];
+      const lowerRight = ['48','47','46','45','44','43','42','41'];
+      const lowerLeft  = ['31','32','33','34','35','36','37','38'];
+
+      const renderToothRow = (arr) => arr.map(num => {
+        const st = visit?.odontogram?.[num] || 'sehat';
+        const m = TOOTH_STATUS_META[st];
+        return `<button type="button" onclick="toggleTooth('${visit.id}', '${num}')" class="tooth-btn w-9 h-10 sm:w-10 sm:h-11 rounded-lg border ${m.bg} ${m.border} ${m.text} flex flex-col items-center justify-center text-[10px] font-bold shrink-0" title="Gigi ${num} — ${m.label}">
+          <span class="w-2 h-2 rounded-full ${m.dot} mb-0.5"></span>${num}
+        </button>`;
+      }).join('');
+
+      const totals = visit ? calcVisitTotals(visit) : { grandTotal: 0 };
+
+      return `
+        <div class="fade-in grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-3 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden self-start">
+            <div class="px-4 py-3.5 border-b border-slate-100 bg-slate-50/70">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Pasien Poli Gigi</h2>
+            </div>
+            <div class="divide-y divide-slate-100">
+              ${candidates.map(v => {
+                const pt = getPatient(v.patientId);
+                const sel = v.id === state.selectedVisitForDental;
+                return `
+                  <button onclick="state.selectedVisitForDental='${v.id}'; renderView()" class="w-full text-left px-4 py-3 transition ${sel ? 'bg-teal-50 border-l-4 border-teal-600' : 'hover:bg-slate-50 border-l-4 border-transparent'}">
+                    <div class="flex items-center justify-between gap-1">
+                      <span class="text-xs font-semibold text-slate-900 truncate">${pt.name}</span>
+                      ${statusBadge(v.status)}
+                    </div>
+                    <div class="text-[11px] text-slate-500 truncate mt-0.5">${v.complaint}</div>
+                  </button>`;
+              }).join('') || `<div class="p-6 text-center text-xs text-slate-400">Belum ada pasien di poli gigi.</div>`}
+            </div>
+          </div>
+
+          <div class="lg:col-span-9 space-y-4">
+            ${!visit ? `<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-400">Pilih pasien di sebelah kiri.</div>` : `
+              <!-- Clinical Context Banner -->
+              <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h2 class="text-base font-bold text-slate-900">${p.name} <span class="text-xs font-mono font-normal text-slate-500">(${p.rm})</span></h2>
+                    <p class="text-xs text-slate-600 mt-0.5">Keluhan: <strong>${visit.complaint}</strong></p>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5 text-[11px]">
+                    ${p.allergy !== 'Tidak ada' ? `<span class="px-2 py-1 rounded-full bg-rose-100 text-rose-700 font-semibold">⚠ Alergi: ${p.allergy}</span>` : ''}
+                    ${visit.vitals ? `<span class="px-2 py-1 rounded-full font-semibold ${visit.vitals.sys>=140||visit.vitals.dia>=90?'bg-rose-100 text-rose-700':'bg-emerald-50 text-emerald-700'}">TD: ${visit.vitals.sys}/${visit.vitals.dia} mmHg</span>` : `<span class="px-2 py-1 rounded-full bg-slate-100 text-slate-500">Belum cek tensi</span>`}
+                    ${visit.labResults.map(r => `<span class="px-2 py-1 rounded-full font-semibold ${r.flag==='Tinggi'?'bg-rose-100 text-rose-700':(r.flag==='Rendah'?'bg-amber-100 text-amber-700':'bg-emerald-50 text-emerald-700')}">${getLab(r.labId)?.name}: ${r.value} (${r.flag})</span>`).join('')}
+                  </div>
+                </div>
+              </div>
+
+              <!-- Odontogram FDI -->
+              ${!getTierRules().odontogram ? `
+                <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-4 flex items-center gap-3 text-xs text-slate-600 shadow-sm">
+                  <div class="w-9 h-9 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center shrink-0"><i data-lucide="lock" class="w-4 h-4"></i></div>
+                  <div>
+                    <div class="font-semibold text-slate-800">Odontogram FDI (11–48) Terkunci (Paket Basic)</div>
+                    <div class="text-[11px] text-slate-500">Upgrade ke paket <strong>Professional</strong> atau <strong>Enterprise</strong> untuk menggunakan odontogram gigi interaktif.</div>
+                  </div>
+                </div>
+              ` : `
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                  <div>
+                    <h3 class="text-sm font-bold text-slate-900">Odontogram FDI (11–48)</h3>
+                    <p class="text-xs text-slate-500">Pilih kondisi di bawah, lalu ketuk nomor gigi untuk menandai.</p>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${Object.entries(TOOTH_STATUS_META).map(([k, m]) => `
+                      <button type="button" onclick="state.selectedToothStatus='${k}'; renderView()" class="px-2 py-1 rounded-lg text-[10px] font-semibold border transition flex items-center gap-1 ${state.selectedToothStatus===k ? 'ring-2 ring-teal-500 border-teal-500 bg-teal-50 text-teal-800' : 'border-slate-200 bg-white text-slate-600'}">
+                        <span class="w-2 h-2 rounded-full ${m.dot}"></span>${m.label}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+                <div class="overflow-x-auto scroll-thin pb-2">
+                  <div class="min-w-[660px] flex flex-col items-center gap-2.5 bg-slate-50/70 p-4 rounded-xl border border-slate-200">
+                    <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Rahang Atas</div>
+                    <div class="flex items-center gap-1.5">${renderToothRow(upperRight)}<div class="w-px h-10 bg-slate-300 mx-1"></div>${renderToothRow(upperLeft)}</div>
+                    <div class="w-full h-px bg-slate-200 my-0.5"></div>
+                    <div class="flex items-center gap-1.5">${renderToothRow(lowerRight)}<div class="w-px h-10 bg-slate-300 mx-1"></div>${renderToothRow(lowerLeft)}</div>
+                    <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Rahang Bawah</div>
+                  </div>
+                </div>
+              </div>
+              `}
+
+              <!-- Tambah Tindakan & Resep -->
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+                  <h3 class="text-sm font-bold text-slate-900">Tindakan Gigi</h3>
+                  <div class="flex flex-col sm:flex-row gap-2">
+                    <select id="add-srv-id" class="flex-1 text-xs border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
+                      ${SERVICE_MASTER.map(s => `<option value="${s.id}">${s.name} — ${rp(s.price)}</option>`).join('')}
+                    </select>
+                    <input id="add-srv-tooth" placeholder="Gigi (46)" class="sm:w-20 text-xs border border-slate-200 rounded-lg px-2.5 py-2" />
+                    <button type="button" onclick="addTreatment('${visit.id}')" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold px-3 py-2 rounded-lg shrink-0">+ Tambah</button>
+                  </div>
+                  <div class="divide-y divide-slate-100 text-xs">
+                    ${visit.treatments.map((t, idx) => `
+                      <div class="py-2 flex items-center justify-between gap-2">
+                        <div><span class="font-medium text-slate-800">${t.name}</span> <span class="text-slate-400">[${t.tooth}]</span></div>
+                        <div class="flex items-center gap-2">
+                          <span class="font-semibold">${rp(t.price)}</span>
+                          <button type="button" onclick="removeTreatment('${visit.id}', ${idx})" class="text-rose-500 hover:text-rose-700"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                        </div>
+                      </div>`).join('') || `<p class="text-slate-400 py-2">Belum ada tindakan dipilih.</p>`}
+                  </div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+                  <h3 class="text-sm font-bold text-slate-900">Resep / Obat Tambahan</h3>
+                  <div class="flex gap-2">
+                    <select id="add-med-id" class="flex-1 text-xs border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
+                      ${MEDICINE_MASTER.map(m => `<option value="${m.id}">${m.name} — ${rp(m.price)}</option>`).join('')}
+                    </select>
+                    <button type="button" onclick="addMedicine('${visit.id}')" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3 py-2 rounded-lg shrink-0">+ Obat</button>
+                  </div>
+                  <div class="divide-y divide-slate-100 text-xs">
+                    ${visit.medicines.map((m, idx) => `
+                      <div class="py-2 flex items-center justify-between gap-2">
+                        <span class="font-medium text-slate-800">${m.name} (x${m.qty})</span>
+                        <div class="flex items-center gap-2">
+                          <span class="font-semibold">${rp(m.price * m.qty)}</span>
+                          <button type="button" onclick="removeMedicine('${visit.id}', ${idx})" class="text-rose-500 hover:text-rose-700"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                        </div>
+                      </div>`).join('') || `<p class="text-slate-400 py-2">Tidak ada resep tambahan.</p>`}
+                  </div>
+                </div>
+              </div>
+
+              <!-- Catatan & Kirim Kasir -->
+              <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row gap-3 sm:items-end">
+                <div class="flex-1">
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan Dokter / Instruksi Kontrol</label>
+                  <input id="dental-note" value="${visit.doctorNote || ''}" oninput="const v=state.visits.find(x=>x.id==='${visit.id}'); if(v) v.doctorNote=this.value;" placeholder="Contoh: Hindari makan keras 24 jam, kontrol 7 hari lagi." class="w-full text-xs border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-teal-500 outline-none" />
+                </div>
+                <div class="flex items-center gap-3 justify-between sm:justify-end">
+                  <div class="text-right">
+                    <div class="text-[10px] text-slate-500">Estimasi Tagihan</div>
+                    <div class="text-sm font-bold text-slate-900">${rp(totals.grandTotal)}</div>
+                  </div>
+                  <button type="button" onclick="sendToCashier('${visit.id}')" class="bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition shadow-sm inline-flex items-center gap-1.5 shrink-0">
+                    <i data-lucide="receipt" class="w-4 h-4"></i> Kirim ke Kasir
+                  </button>
+                </div>
+              </div>
+            `}
+          </div>
+        </div>`;
+    }
+
+    function toggleTooth(visitId, toothNum) {
+      const v = state.visits.find(x => x.id === visitId);
+      if (!v) return;
+      if (!v.odontogram) v.odontogram = {};
+      if (state.selectedToothStatus === 'sehat') delete v.odontogram[toothNum];
+      else v.odontogram[toothNum] = state.selectedToothStatus;
+      renderView();
+    }
+
+    function addTreatment(visitId) {
+      const v = state.visits.find(x => x.id === visitId);
+      const srvId = document.getElementById('add-srv-id').value;
+      const tooth = document.getElementById('add-srv-tooth').value.trim() || 'Umum';
+      const srv = SERVICE_MASTER.find(s => s.id === srvId);
+      if (!v || !srv) return;
+      v.treatments.push({ id: srv.id, name: srv.name, tooth, price: srv.price });
+      renderView();
+      showToast(`${srv.name} ditambahkan ke tindakan.`, 'success');
+    }
+
+    function removeTreatment(visitId, idx) {
+      const v = state.visits.find(x => x.id === visitId);
+      if (v) v.treatments.splice(idx, 1);
+      renderView();
+    }
+
+    function addMedicine(visitId) {
+      const v = state.visits.find(x => x.id === visitId);
+      const medId = document.getElementById('add-med-id').value;
+      const med = MEDICINE_MASTER.find(m => m.id === medId);
+      if (!v || !med) return;
+      v.medicines.push({ id: med.id, name: med.name, qty: 1, price: med.price });
+      renderView();
+    }
+
+    function removeMedicine(visitId, idx) {
+      const v = state.visits.find(x => x.id === visitId);
+      if (v) v.medicines.splice(idx, 1);
+      renderView();
+    }
+
+    function sendToCashier(visitId) {
+      const v = state.visits.find(x => x.id === visitId);
+      if (!v) return;
+      if (!v.treatments.length && !v.labResults.length && !v.medicines.length) {
+        showToast('Tambahkan minimal 1 tindakan, lab, atau obat terlebih dahulu.', 'warning');
+        return;
+      }
+      // Auto-deduct BHP stock
+      let deducted = 0;
+      v.treatments.forEach(t => {
+        const srv = SERVICE_MASTER.find(s => s.id === t.id);
+        if (srv?.uses?.length) {
+          srv.uses.forEach(u => {
+            const inv = state.inventory.find(i => i.id === u.invId);
+            if (inv && inv.qty > 0) { inv.qty = Math.max(0, inv.qty - u.qty); deducted += u.qty; }
+          });
+        }
+      });
+      v.status = 'kasir';
+      state.selectedVisitForCashier = v.id;
+      renderSidebar();
+      renderView();
+      const deds = []; v.treatments.forEach(t => { const srv = SERVICE_MASTER.find(s => s.id === t.id); if (srv?.uses) srv.uses.forEach(u => deds.push(u)); });
+      apiPost('saveDental', { visitId: v.id, odontogram: v.odontogram, treatments: v.treatments, medicines: v.medicines, doctorNote: v.doctorNote, deductions: deds, actor: (state.currentUser ? state.currentUser.name : ROLE_META[state.currentRole].name) });
+      showToast(`Tagihan dikirim ke Kasir. ${deducted > 0 ? `${deducted} item BHP otomatis terpotong dari stok.` : ''}`, 'success');
+    }
+
+    // =========================================================================
+    // 5. KASIR, SHIFT & STRUK THERMAL
+    // =========================================================================
+    function renderKasir() {
+      const pending = state.visits.filter(v => v.status === 'kasir' && !v.paid);
+      if (!state.selectedVisitForCashier && pending.length) {
+        state.selectedVisitForCashier = pending[0].id;
+      }
+      const visit = pending.find(v => v.id === state.selectedVisitForCashier);
+      const p = visit ? getPatient(visit.patientId) : null;
+      const totals = visit ? calcVisitTotals(visit) : null;
+      const activeCashier = (state.currentUser ? state.currentUser.name : ROLE_META[state.currentRole].name);
+
+      return `
+        <div class="fade-in space-y-4">
+          <!-- Shift Control Banner -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl flex items-center justify-center ${state.shiftOpen ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}">
+                <i data-lucide="${state.shiftOpen ? 'unlock' : 'lock'}" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <div class="text-sm font-bold text-slate-900">Shift Kasir: ${state.shiftOpen ? 'TERBUKA' : 'TERTUTUP'}</div>
+                <div class="text-xs text-slate-500">Kasir Aktif: <strong>${activeCashier}</strong> · Modal Awal: ${rp(state.shiftOpeningCash)}</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="state.cashierTab='siap_bayar'; renderView()" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${state.cashierTab==='siap_bayar'?'bg-teal-50 text-teal-700 border border-teal-200':'bg-slate-100 text-slate-600'}">Siap Bayar (${pending.length})</button>
+              <button onclick="state.cashierTab='riwayat'; renderView()" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${state.cashierTab==='riwayat'?'bg-teal-50 text-teal-700 border border-teal-200':'bg-slate-100 text-slate-600'}">Riwayat (${state.invoices.length})</button>
+              <button onclick="toggleCashierShift()" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white ${state.shiftOpen ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'}">
+                ${state.shiftOpen ? 'Tutup Shift' : 'Buka Shift'}
+              </button>
+            </div>
+          </div>
+
+          ${state.cashierTab === 'riwayat' ? `
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto scroll-thin">
+              <table class="w-full text-left text-xs min-w-[640px]">
+                <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+                  <tr>
+                    <th class="px-4 py-3">No. Struk</th>
+                    <th class="px-4 py-3">Pasien</th>
+                    <th class="px-4 py-3">Metode</th>
+                    <th class="px-4 py-3 text-right">Gigi / Lab / Obat</th>
+                    <th class="px-4 py-3 text-right">Total</th>
+                    <th class="px-4 py-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${state.invoices.map(inv => `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="px-4 py-3 font-mono font-semibold text-slate-800">${inv.id}<div class="text-[10px] text-slate-400">${inv.date} · ${inv.time}</div></td>
+                      <td class="px-4 py-3"><div class="font-semibold text-slate-900">${inv.patientName}</div><div class="text-[10px] text-slate-500">${inv.rm}</div></td>
+                      <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-slate-100 font-semibold">${inv.method}</span></td>
+                      <td class="px-4 py-3 text-right text-slate-500">${rp(inv.dentalTotal)} / ${rp(inv.labTotal)} / ${rp(inv.medTotal)}</td>
+                      <td class="px-4 py-3 text-right font-bold text-slate-900">${rp(inv.total)}</td>
+                      <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
+                        <button onclick="openReceiptModal('${inv.id}')" class="text-[11px] font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 px-2.5 py-1 rounded-lg">Struk</button>
+                        <a href="https://wa.me/${formatWaNumber(inv.phone)}?text=${encodeURIComponent(`Halo ${inv.patientName}, terima kasih telah berkunjung ke ${state.clinic.name}. No. Struk: ${inv.id}, Total: ${rp(inv.total)} (${inv.method}).`)}" target="_blank" rel="noopener" class="inline-flex text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg">WA</a>
+                      </td>
+                    </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          ` : `
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden self-start">
+                <div class="px-4 py-3 border-b border-slate-100 bg-slate-50/70 text-xs font-bold uppercase tracking-wider text-slate-500">Tagihan Siap Bayar</div>
+                <div class="divide-y divide-slate-100">
+                  ${pending.map(v => {
+                    const pt = getPatient(v.patientId);
+                    const tt = calcVisitTotals(v);
+                    const sel = v.id === state.selectedVisitForCashier;
+                    return `
+                      <button onclick="state.selectedVisitForCashier='${v.id}'; renderView()" class="w-full text-left p-4 flex items-center justify-between gap-2 transition ${sel ? 'bg-purple-50 border-l-4 border-purple-600' : 'hover:bg-slate-50 border-l-4 border-transparent'}">
+                        <div>
+                          <div class="text-sm font-semibold text-slate-900">${pt.name}</div>
+                          <div class="text-[11px] text-slate-500">${pt.rm} · ${v.time}</div>
+                        </div>
+                        <div class="text-sm font-bold text-purple-700">${rp(tt.grandTotal)}</div>
+                      </button>`;
+                  }).join('') || `<div class="p-8 text-center text-xs text-slate-400">Semua tagihan pasien sudah lunas.</div>`}
+                </div>
+              </div>
+
+              <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                ${!visit ? `<div class="p-10 text-center text-sm text-slate-400">Pilih pasien di kiri untuk memproses pembayaran.</div>` : `
+                  <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+                    <div>
+                      <h3 class="text-base font-bold text-slate-900">${p.name}</h3>
+                      <p class="text-xs text-slate-500">${p.rm} · WA: ${p.phone}</p>
+                    </div>
+                    <span class="text-xs font-semibold bg-purple-100 text-purple-700 px-2.5 py-1 rounded-full">Siap Bayar</span>
+                  </div>
+
+                  <div class="space-y-2 text-xs mb-4">
+                    ${visit.treatments.map(t => `<div class="flex justify-between"><span>${t.name} [${t.tooth}]</span><span class="font-semibold">${rp(t.price)}</span></div>`).join('')}
+                    ${visit.labResults.map(r => { const l = getLab(r.labId); return `<div class="flex justify-between"><span>Lab: ${l.name}</span><span class="font-semibold">${rp(l.price)}</span></div>`; }).join('')}
+                    ${visit.medicines.map(m => `<div class="flex justify-between"><span>Obat: ${m.name} x${m.qty}</span><span class="font-semibold">${rp(m.price * m.qty)}</span></div>`).join('')}
+                    <div class="border-t border-slate-200 pt-2.5 flex justify-between text-sm font-bold text-slate-900">
+                      <span>Total Tagihan</span>
+                      <span id="cashier-total-label">${rp(totals.grandTotal)}</span>
+                    </div>
+                  </div>
+
+                  ${!state.shiftOpen ? `
+                    <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-center gap-2">
+                      <i data-lucide="lock" class="w-4 h-4 shrink-0"></i>
+                      Shift kasir sedang tertutup. Klik tombol <strong>Buka Shift</strong> di atas untuk memproses pembayaran.
+                    </div>
+                  ` : `
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+                      <div>
+                        <label class="block text-[11px] font-medium text-slate-500 mb-1">Metode Bayar</label>
+                        <select id="pay-method" class="w-full text-xs border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
+                          <option value="Tunai">Tunai</option>
+                          <option value="QRIS">QRIS</option>
+                          <option value="Transfer">Transfer Bank</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label class="block text-[11px] font-medium text-slate-500 mb-1">Uang Diterima (Rp)</label>
+                        <input id="pay-amount" type="number" value="${totals.grandTotal}" oninput="calcChange(${totals.grandTotal})" class="w-full text-xs border border-slate-200 rounded-lg px-2.5 py-2 font-semibold" />
+                      </div>
+                      <div>
+                        <label class="block text-[11px] font-medium text-slate-500 mb-1">Kembalian</label>
+                        <div id="pay-change" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 font-bold text-emerald-700">Rp 0</div>
+                      </div>
+                    </div>
+                    <button id="pay-submit-btn" onclick="processPayment('${visit.id}')" class="w-full bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold py-3 rounded-xl transition shadow-sm flex items-center justify-center gap-2">
+                      <i data-lucide="check-circle-2" class="w-4 h-4"></i> Bayar & Terbitkan Struk Thermal
+                    </button>
+                  `}
+                `}
+              </div>
+            </div>
+          `}
+        </div>`;
+    }
+
+    function calcChange(total) {
+      const amt = Number(document.getElementById('pay-amount')?.value || 0);
+      const el = document.getElementById('pay-change');
+      if (el) el.textContent = rp(Math.max(0, amt - total));
+    }
+
+    function toggleCashierShift() {
+      state.shiftOpen = !state.shiftOpen;
+      if (state.shiftOpen) {
+        state.shiftOpenedAt = new Date().toTimeString().slice(0, 5);
+        showToast('Shift kasir dibuka. Transaksi pembayaran aktif.', 'success');
+      } else {
+        showToast('Shift kasir ditutup. Pembayaran sementara dikunci.', 'warning');
+      }
+      apiPost('toggleShift', { shiftOpen: state.shiftOpen });
+      renderSidebar();
+      renderView();
+    }
+
+    function processPayment(visitId) {
+      if (!state.shiftOpen) { showToast('Buka shift kasir terlebih dahulu!', 'error'); return; }
+      const visit = state.visits.find(v => v.id === visitId);
+      if (!visit || visit.paid) return;
+      const p = getPatient(visit.patientId);
+      const totals = calcVisitTotals(visit);
+      const method = document.getElementById('pay-method').value;
+      const paidAmount = Number(document.getElementById('pay-amount').value || 0);
+      if (method === 'Tunai' && paidAmount < totals.grandTotal) {
+        showToast('Nominal uang diterima kurang dari total tagihan.', 'warning');
+        return;
+      }
+      const btn = document.getElementById('pay-submit-btn');
+      if (btn) btn.disabled = true;
+
+      state.lastInvSeq += 1;
+      const invId = `INV-2026-${state.lastInvSeq}`;
+      const nowTime = new Date().toTimeString().slice(0, 5);
+      const inv = {
+        id: invId, visitId: visit.id, patientName: p.name, rm: p.rm, phone: p.phone,
+        date: TODAY, time: nowTime, cashier: (state.currentUser ? state.currentUser.name : ROLE_META[state.currentRole].name), method,
+        dentalTotal: totals.dentalTotal, labTotal: totals.labTotal, medTotal: totals.medTotal,
+        discount: 0, total: totals.grandTotal, paidAmount: method === 'Tunai' ? paidAmount : totals.grandTotal,
+        change: method === 'Tunai' ? Math.max(0, paidAmount - totals.grandTotal) : 0,
+      };
+      state.invoices.unshift(inv);
+      visit.paid = true;
+      visit.status = 'selesai';
+      visit.invoiceId = invId;
+      visit.payMethod = method;
+      visit.paidAt = nowTime;
+      state.selectedVisitForCashier = null;
+      renderSidebar();
+      renderView();
+      openReceiptModal(invId);
+      apiPost('processPayment', { invoiceId: invId, visitId: visit.id, patientName: p.name, rm: p.rm, phone: p.phone, cashier: inv.cashier, method, dentalTotal: inv.dentalTotal, labTotal: inv.labTotal, medTotal: inv.medTotal, discount: 0, total: inv.total, paidAmount: inv.paidAmount, change: inv.change });
+      showToast(`Pembayaran ${invId} lunas!`, 'success');
+    }
+
+    function openReceiptModal(invId) {
+      const inv = state.invoices.find(i => i.id === invId);
+      const v = state.visits.find(x => x.id === inv?.visitId);
+      if (!inv) return;
+      const waMsg = `Halo ${inv.patientName}, terima kasih telah berkunjung ke ${state.clinic.name}.\nNo. Struk: ${inv.id}\nTotal: ${rp(inv.total)} (${inv.method})\nSemoga lekas sehat!`;
+      openModal('Pratinjau Struk Thermal (58mm / 80mm)', `
+        <div id="print-area" class="mx-auto max-w-[280px] font-mono text-[11px] bg-white border border-dashed border-slate-300 p-4 rounded-lg space-y-2 text-slate-800">
+          <div class="text-center border-b border-dashed border-slate-300 pb-2">
+            <div class="font-bold text-xs">${(state.clinic.name || 'DentaCare').toUpperCase()}</div>
+            <div>${state.clinic.address || ''}</div>
+            <div>WA: ${state.clinic.phone || ''}</div>
+          </div>
+          <div class="space-y-0.5 text-[10px]">
+            <div class="flex justify-between"><span>Struk</span><span>${inv.id}</span></div>
+            <div class="flex justify-between"><span>Tgl/Jam</span><span>${inv.date} ${inv.time}</span></div>
+            <div class="flex justify-between"><span>Kasir</span><span>${inv.cashier}</span></div>
+            <div class="flex justify-between"><span>Pasien</span><span>${inv.patientName}</span></div>
+          </div>
+          <div class="border-y border-dashed border-slate-300 py-2 space-y-1">
+            ${v ? v.treatments.map(t => `<div class="flex justify-between gap-2"><span>${t.name}</span><span>${rp(t.price)}</span></div>`).join('') : `<div class="flex justify-between"><span>Tindakan Gigi</span><span>${rp(inv.dentalTotal)}</span></div>`}
+            ${inv.labTotal > 0 ? `<div class="flex justify-between"><span>Lab Kimia Darah</span><span>${rp(inv.labTotal)}</span></div>` : ''}
+            ${inv.medTotal > 0 ? `<div class="flex justify-between"><span>Obat & Resep</span><span>${rp(inv.medTotal)}</span></div>` : ''}
+          </div>
+          <div class="space-y-0.5">
+            <div class="flex justify-between font-bold text-xs"><span>TOTAL</span><span>${rp(inv.total)}</span></div>
+            <div class="flex justify-between"><span>${inv.method}</span><span>${rp(inv.paidAmount)}</span></div>
+            <div class="flex justify-between"><span>Kembali</span><span>${rp(inv.change)}</span></div>
+          </div>
+          <div class="text-center pt-2 border-t border-dashed border-slate-300 text-[10px] text-slate-500">
+            ${state.clinic.footer || 'Terima kasih atas kepercayaan Anda.'}
+          </div>
+        </div>
+      `, `
+        <a href="https://wa.me/${formatWaNumber(inv.phone)}?text=${encodeURIComponent(waMsg)}" target="_blank" rel="noopener" class="px-3 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg inline-flex items-center gap-1.5">Kirim WA</a>
+        <button onclick="window.print()" class="px-4 py-2 text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white rounded-lg inline-flex items-center gap-1.5"><i data-lucide="printer" class="w-3.5 h-3.5"></i> Cetak Struk</button>
+      `, 'max-w-sm');
+    }
+
+    // =========================================================================
+    // 6. STOK BAHAN & OBAT (FEFO & Rak)
+    // =========================================================================
+    function renderStok() {
+      const q = state.stockSearch.trim().toLowerCase();
+      const filtered = state.inventory.filter(i => {
+        if (state.stockFilter === 'low' && i.qty > i.minQty) return false;
+        if (state.stockFilter === 'exp' && daysUntil(i.exp) > 90) return false;
+        if (q) return i.name.toLowerCase().includes(q) || i.batch.toLowerCase().includes(q) || i.loc.toLowerCase().includes(q);
+        return true;
+      }).sort((a, b) => a.exp.localeCompare(b.exp));
+
+      const lowCnt = state.inventory.filter(i => i.qty <= i.minQty).length;
+      const expCnt = state.inventory.filter(i => daysUntil(i.exp) <= 90).length;
+
+      return `
+        <div class="fade-in space-y-4">
+          <div class="grid grid-cols-3 gap-3">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <div class="text-xs text-slate-500">Total SKU Bahan</div>
+              <div class="text-xl font-bold text-slate-900 mt-1">${state.inventory.length}</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-amber-200 p-4 shadow-sm">
+              <div class="text-xs text-amber-700 font-medium">Stok Menipis</div>
+              <div class="text-xl font-bold text-amber-700 mt-1">${lowCnt}</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-rose-200 p-4 shadow-sm">
+              <div class="text-xs text-rose-700 font-medium">ED ≤ 90 Hari</div>
+              <div class="text-xl font-bold text-rose-700 mt-1">${expCnt}</div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg self-start">
+                <button onclick="state.stockFilter='all'; renderView()" class="px-2.5 py-1 rounded-md text-xs font-semibold ${state.stockFilter==='all'?'bg-white text-teal-700 shadow-sm':'text-slate-600'}">Semua</button>
+                <button onclick="state.stockFilter='low'; renderView()" class="px-2.5 py-1 rounded-md text-xs font-semibold ${state.stockFilter==='low'?'bg-white text-amber-700 shadow-sm':'text-slate-600'}">Menipis</button>
+                <button onclick="state.stockFilter='exp'; renderView()" class="px-2.5 py-1 rounded-md text-xs font-semibold ${state.stockFilter==='exp'?'bg-white text-rose-700 shadow-sm':'text-slate-600'}">ED ≤ 90 Hr</button>
+              </div>
+              <div class="flex items-center gap-2">
+                <input value="${state.stockSearch}" oninput="state.stockSearch=this.value; renderView()" placeholder="Cari bahan / batch / rak..." class="text-xs border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-teal-500 outline-none w-44 sm:w-52" />
+                <button onclick="openAddStockModal()" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold px-3 py-2 rounded-lg inline-flex items-center gap-1 shrink-0">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i> Bahan Baru
+                </button>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto scroll-thin">
+              <table class="w-full text-left text-xs min-w-[680px]">
+                <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+                  <tr>
+                    <th class="px-4 py-3">Nama Bahan / Obat</th>
+                    <th class="px-4 py-3">Kategori</th>
+                    <th class="px-4 py-3">Batch / Lokasi</th>
+                    <th class="px-4 py-3">Kedaluwarsa (FEFO)</th>
+                    <th class="px-4 py-3 text-center">Stok</th>
+                    <th class="px-4 py-3 text-right">Penyesuaian</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${filtered.map(item => {
+                    const d = daysUntil(item.exp);
+                    const isLow = item.qty <= item.minQty;
+                    const isExp = d <= 90;
+                    return `
+                      <tr class="hover:bg-slate-50/70">
+                        <td class="px-4 py-3 font-semibold text-slate-900">${item.name}</td>
+                        <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium">${item.cat}</span></td>
+                        <td class="px-4 py-3 font-mono text-[11px] text-slate-600">${item.batch} · ${item.loc}</td>
+                        <td class="px-4 py-3">
+                          <span class="font-medium ${isExp ? 'text-rose-700' : 'text-slate-700'}">${item.exp}</span>
+                          ${isExp ? `<span class="ml-1 text-[10px] font-bold bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded">${d} hr</span>` : ''}
+                        </td>
+                        <td class="px-4 py-3 text-center">
+                          <span class="font-bold px-2.5 py-1 rounded-full ${isLow ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700'}">${item.qty} ${item.unit}</span>
+                          <div class="text-[10px] text-slate-400 mt-0.5">min ${item.minQty}</div>
+                        </td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
+                          <button onclick="adjustStock('${item.id}', -1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">-</button>
+                          <button onclick="adjustStock('${item.id}', 5)" class="px-2 h-7 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 font-semibold">+5</button>
+                        </td>
+                      </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function adjustStock(id, delta) {
+      const item = state.inventory.find(i => i.id === id);
+      if (!item) return;
+      item.qty = Math.max(0, item.qty + delta);
+      renderSidebar();
+      renderView();
+      apiPost('adjustStock', { invId: id, delta, reason: 'Penyesuaian Manual', actor: (state.currentUser ? state.currentUser.name : ROLE_META[state.currentRole].name) });
+      showToast(`Stok ${item.name} diperbarui menjadi ${item.qty} ${item.unit}.`, 'success');
+    }
+
+    function openAddStockModal() {
+      openModal('Tambah Bahan / Batch Baru', `
+        <form id="add-stock-form" onsubmit="submitNewStock(event)" class="space-y-3 text-xs">
+          <div>
+            <label class="block font-medium text-slate-600 mb-1">Nama Bahan / Obat *</label>
+            <input id="stk-name" required placeholder="Contoh: Bonding Agent 5ml" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-medium text-slate-600 mb-1">Kategori</label>
+              <select id="stk-cat" class="w-full border border-slate-200 rounded-lg px-3 py-2 bg-white">
+                <option value="BHP Gigi">BHP Gigi</option>
+                <option value="Obat">Obat</option>
+                <option value="Reagen Lab">Reagen Lab</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-medium text-slate-600 mb-1">Satuan *</label>
+              <input id="stk-unit" required value="pcs" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-medium text-slate-600 mb-1">Stok Awal *</label>
+              <input id="stk-qty" type="number" required value="10" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+            </div>
+            <div>
+              <label class="block font-medium text-slate-600 mb-1">Stok Minimum *</label>
+              <input id="stk-min" type="number" required value="5" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block font-medium text-slate-600 mb-1">Batch</label>
+              <input id="stk-batch" value="BT-2601" class="w-full border border-slate-200 rounded-lg px-2 py-2" />
+            </div>
+            <div>
+              <label class="block font-medium text-slate-600 mb-1">Lokasi Rak</label>
+              <input id="stk-loc" value="Rak A-2" class="w-full border border-slate-200 rounded-lg px-2 py-2" />
+            </div>
+            <div>
+              <label class="block font-medium text-slate-600 mb-1">Tgl ED *</label>
+              <input id="stk-exp" type="date" required value="2027-12-31" class="w-full border border-slate-200 rounded-lg px-2 py-2" />
+            </div>
+          </div>
+        </form>
+      `, `
+        <button onclick="closeModal()" class="px-3 py-2 text-xs font-medium bg-white border border-slate-200 rounded-lg">Batal</button>
+        <button type="submit" form="add-stock-form" class="px-4 py-2 text-xs font-semibold bg-teal-600 text-white rounded-lg">Simpan Bahan</button>
+      `);
+    }
+
+    function submitNewStock(e) {
+      e.preventDefault();
+      state.inventory.push({
+        id: 'INV' + Date.now(),
+        name: document.getElementById('stk-name').value.trim(),
+        cat: document.getElementById('stk-cat').value,
+        unit: document.getElementById('stk-unit').value.trim(),
+        qty: Number(document.getElementById('stk-qty').value),
+        minQty: Number(document.getElementById('stk-min').value),
+        batch: document.getElementById('stk-batch').value.trim() || '-',
+        loc: document.getElementById('stk-loc').value.trim() || '-',
+        exp: document.getElementById('stk-exp').value,
+      });
+      closeModal();
+      renderSidebar();
+      renderView();
+      const last = state.inventory[state.inventory.length - 1];
+      apiPost('addStock', last);
+      showToast('Bahan baru berhasil ditambahkan ke inventaris.', 'success');
+    }
+
+    // =========================================================================
+    // 6B. MASTER TARIF (Tindakan Gigi, Lab Kimia Darah & Obat) + EKSPOR CSV
+    // =========================================================================
+    function renderMaster() {
+      const tab = state.masterTab || 'service';
+      let tableHtml = '';
+      if (tab === 'service') {
+        tableHtml = `
+          <table class="w-full text-left text-xs min-w-[540px]">
+            <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+              <tr><th class="px-4 py-3">Kode</th><th class="px-4 py-3">Nama Tindakan Gigi</th><th class="px-4 py-3 text-right">Tarif</th><th class="px-4 py-3 text-right">Aksi</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${SERVICE_MASTER.map(x => `
+                <tr class="hover:bg-slate-50/70">
+                  <td class="px-4 py-3 font-mono text-[11px] text-slate-500">${x.id}</td>
+                  <td class="px-4 py-3 font-semibold text-slate-900">${x.name}</td>
+                  <td class="px-4 py-3 text-right font-bold text-teal-700">${rp(x.price)}</td>
+                  <td class="px-4 py-3 text-right space-x-1">
+                    <button onclick="openMasterModal('service','${x.id}')" class="px-2 py-1 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 rounded-lg">Edit</button>
+                    <button onclick="deleteMasterItem('service','${x.id}')" class="px-2 py-1 text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg">Hapus</button>
+                  </td>
+                </tr>`).join('')}
+            </tbody>
+          </table>`;
+      } else if (tab === 'lab') {
+        tableHtml = `
+          <table class="w-full text-left text-xs min-w-[580px]">
+            <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+              <tr><th class="px-4 py-3">Parameter Lab</th><th class="px-4 py-3">Satuan</th><th class="px-4 py-3">Rujukan Normal</th><th class="px-4 py-3 text-right">Tarif</th><th class="px-4 py-3 text-right">Aksi</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${LAB_MASTER.map(x => `
+                <tr class="hover:bg-slate-50/70">
+                  <td class="px-4 py-3 font-semibold text-slate-900">${x.name}</td>
+                  <td class="px-4 py-3 text-slate-600">${x.unit}</td>
+                  <td class="px-4 py-3 font-mono text-[11px] text-slate-600">${x.min} – ${x.max}</td>
+                  <td class="px-4 py-3 text-right font-bold text-teal-700">${rp(x.price)}</td>
+                  <td class="px-4 py-3 text-right space-x-1">
+                    <button onclick="openMasterModal('lab','${x.id}')" class="px-2 py-1 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 rounded-lg">Edit</button>
+                    <button onclick="deleteMasterItem('lab','${x.id}')" class="px-2 py-1 text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg">Hapus</button>
+                  </td>
+                </tr>`).join('')}
+            </tbody>
+          </table>`;
+      } else {
+        tableHtml = `
+          <table class="w-full text-left text-xs min-w-[500px]">
+            <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+              <tr><th class="px-4 py-3">Kode</th><th class="px-4 py-3">Nama Obat / Resep</th><th class="px-4 py-3 text-right">Harga</th><th class="px-4 py-3 text-right">Aksi</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${MEDICINE_MASTER.map(x => `
+                <tr class="hover:bg-slate-50/70">
+                  <td class="px-4 py-3 font-mono text-[11px] text-slate-500">${x.id}</td>
+                  <td class="px-4 py-3 font-semibold text-slate-900">${x.name}</td>
+                  <td class="px-4 py-3 text-right font-bold text-teal-700">${rp(x.price)}</td>
+                  <td class="px-4 py-3 text-right space-x-1">
+                    <button onclick="openMasterModal('medicine','${x.id}')" class="px-2 py-1 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 rounded-lg">Edit</button>
+                    <button onclick="deleteMasterItem('medicine','${x.id}')" class="px-2 py-1 text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg">Hapus</button>
+                  </td>
+                </tr>`).join('')}
+            </tbody>
+          </table>`;
+      }
+
+      return `
+        <div class="fade-in bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg self-start">
+              <button onclick="state.masterTab='service'; renderView()" class="px-3 py-1.5 rounded-md text-xs font-semibold ${tab==='service'?'bg-white text-teal-700 shadow-sm':'text-slate-600'}">Tindakan Gigi (${SERVICE_MASTER.length})</button>
+              <button onclick="state.masterTab='lab'; renderView()" class="px-3 py-1.5 rounded-md text-xs font-semibold ${tab==='lab'?'bg-white text-teal-700 shadow-sm':'text-slate-600'}">Lab Kimia (${LAB_MASTER.length})</button>
+              <button onclick="state.masterTab='medicine'; renderView()" class="px-3 py-1.5 rounded-md text-xs font-semibold ${tab==='medicine'?'bg-white text-teal-700 shadow-sm':'text-slate-600'}">Obat (${MEDICINE_MASTER.length})</button>
+            </div>
+            <button onclick="openMasterModal('${tab}', null)" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg inline-flex items-center gap-1.5 self-start sm:self-center">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Tambah Item
+            </button>
+          </div>
+          <div class="overflow-x-auto scroll-thin">${tableHtml}</div>
+        </div>`;
+    }
+
+    function openMasterModal(type, id) {
+      const list = type === 'service' ? SERVICE_MASTER : (type === 'lab' ? LAB_MASTER : MEDICINE_MASTER);
+      const ex = id ? list.find(x => x.id === id) : null;
+      const titleMap = { service: 'Tindakan Gigi', lab: 'Parameter Lab Kimia Darah', medicine: 'Obat / Resep' };
+      openModal(`${ex ? 'Edit' : 'Tambah'} ${titleMap[type]}`, `
+        <form id="master-form" onsubmit="submitMasterItem(event, '${type}', '${id || ''}')" class="space-y-3 text-xs">
+          <div>
+            <label class="block font-medium text-slate-600 mb-1">Nama Item *</label>
+            <input id="mst-name" required value="${ex ? ex.name : ''}" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+          </div>
+          <div>
+            <label class="block font-medium text-slate-600 mb-1">Tarif / Harga (Rp) *</label>
+            <input id="mst-price" type="number" required value="${ex ? ex.price : 50000}" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+          </div>
+          ${type === 'lab' ? `
+            <div class="grid grid-cols-3 gap-2">
+              <div><label class="block font-medium text-slate-600 mb-1">Satuan</label><input id="mst-unit" value="${ex ? ex.unit : 'mg/dL'}" class="w-full border border-slate-200 rounded-lg px-2 py-2" /></div>
+              <div><label class="block font-medium text-slate-600 mb-1">Min Normal</label><input id="mst-min" type="number" step="0.1" value="${ex ? ex.min : 0}" class="w-full border border-slate-200 rounded-lg px-2 py-2" /></div>
+              <div><label class="block font-medium text-slate-600 mb-1">Max Normal</label><input id="mst-max" type="number" step="0.1" value="${ex ? ex.max : 100}" class="w-full border border-slate-200 rounded-lg px-2 py-2" /></div>
+            </div>` : ''}
+        </form>
+      `, `
+        <button onclick="closeModal()" class="px-3 py-2 text-xs font-medium bg-white border border-slate-200 rounded-lg">Batal</button>
+        <button type="submit" form="master-form" class="px-4 py-2 text-xs font-semibold bg-teal-600 text-white rounded-lg">Simpan</button>
+      `);
+    }
+
+    function submitMasterItem(e, type, existingId) {
+      e.preventDefault();
+      const name = document.getElementById('mst-name').value.trim();
+      const price = Number(document.getElementById('mst-price').value) || 0;
+      let item;
+      const list = type === 'service' ? SERVICE_MASTER : (type === 'lab' ? LAB_MASTER : MEDICINE_MASTER);
+      if (type === 'service') {
+        const old = existingId ? list.find(x => x.id === existingId) : null;
+        item = { id: existingId || ('SRV' + Date.now()), name, price, uses: old ? old.uses : [] };
+      } else if (type === 'lab') {
+        item = {
+          id: existingId || ('LAB' + Date.now()), name, price,
+          unit: document.getElementById('mst-unit').value.trim() || 'mg/dL',
+          min: Number(document.getElementById('mst-min').value) || 0,
+          max: Number(document.getElementById('mst-max').value) || 0,
+        };
+      } else {
+        const old = existingId ? list.find(x => x.id === existingId) : null;
+        item = { id: existingId || ('MED' + Date.now()), name, price, invId: old ? old.invId : null };
+      }
+      if (existingId) {
+        const idx = list.findIndex(x => x.id === existingId);
+        if (idx >= 0) list[idx] = item;
+      } else {
+        list.push(item);
+      }
+      apiPost('saveMasterItem', { type, item });
+      closeModal();
+      renderView();
+      showToast('Data master tarif berhasil disimpan.', 'success');
+    }
+
+    function deleteMasterItem(type, id) {
+      if (type === 'service') SERVICE_MASTER = SERVICE_MASTER.filter(x => x.id !== id);
+      else if (type === 'lab') LAB_MASTER = LAB_MASTER.filter(x => x.id !== id);
+      else MEDICINE_MASTER = MEDICINE_MASTER.filter(x => x.id !== id);
+      apiPost('deleteMasterItem', { type, id });
+      renderView();
+      showToast('Item master dihapus.', 'warning');
+    }
+
+    function exportReportCsv() {
+      const headers = ['No Struk', 'Tanggal', 'Jam', 'Pasien', 'No RM', 'Kasir', 'Metode', 'Tindakan Gigi', 'Lab Kimia', 'Obat', 'Total'];
+      const rows = state.invoices.map(i => [
+        i.id, i.date, i.time, '"' + (i.patientName || '').replace(/"/g, '""') + '"', i.rm,
+        '"' + (i.cashier || '').replace(/"/g, '""') + '"', i.method,
+        i.dentalTotal, i.labTotal, i.medTotal, i.total
+      ]);
+      const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `laporan_keuangan_${TODAY}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Laporan keuangan CSV berhasil diunduh.', 'success');
+    }
+
+    // =========================================================================
+    // 7. MANAJEMEN AKUN & MATRIKS RBAC
+    // =========================================================================
+    function renderAkun() {
+      const roles = ['owner', 'kasir', 'perawat', 'dokter'];
+      return `
+        <div class="fade-in space-y-5">
+          <!-- Profil & White-Label Klinik -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Profil & White-Label Klinik</h2>
+                <p class="text-xs text-slate-500">Perubahan langsung tampil di layar login, sidebar, hasil lab, struk thermal & pesan WhatsApp.</p>
+              </div>
+              <span class="self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-teal-50 text-teal-800 border border-teal-200">
+                <i data-lucide="award" class="w-3.5 h-3.5"></i> Paket ${getTierRules().label} · ${state.clinic.licenseExpiry || 'Seumur Hidup'}
+              </span>
+            </div>
+            <form onsubmit="saveClinicSettings(event)" class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label class="block font-medium text-slate-600 mb-1">Nama Klinik *</label>
+                <input id="wl-name" required value="${state.clinic.name || ''}" class="w-full border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-teal-500 outline-none" />
+              </div>
+              <div>
+                <label class="block font-medium text-slate-600 mb-1">Nomor WhatsApp Klinik</label>
+                <input id="wl-phone" value="${state.clinic.phone || ''}" class="w-full border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-teal-500 outline-none" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block font-medium text-slate-600 mb-1">Alamat Klinik (tampil di struk)</label>
+                <input id="wl-address" value="${state.clinic.address || ''}" class="w-full border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-teal-500 outline-none" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block font-medium text-slate-600 mb-1">Footer Struk Thermal</label>
+                <input id="wl-footer" value="${state.clinic.footer || ''}" class="w-full border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-teal-500 outline-none" />
+              </div>
+              <div class="sm:col-span-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                ${!getApiUrl() ? `
+                  <div class="flex items-center gap-1.5 text-[11px] text-slate-500">
+                    <span>Uji demo paket:</span>
+                    ${['basic','professional','enterprise'].map(t => `<button type="button" onclick="state.clinic.licenseTier='${t}'; renderSidebar(); renderView(); showToast('Pratinjau paket diubah ke ${t.toUpperCase()}', 'success');" class="px-2 py-0.5 rounded font-semibold border ${state.clinic.licenseTier===t ? 'bg-teal-600 text-white border-teal-600' : 'bg-white text-slate-600 border-slate-200'}">${t}</button>`).join('')}
+                  </div>
+                ` : `
+                  <div class="text-[11px] text-slate-500">Masa aktif: <strong class="text-slate-800">${state.clinic.licenseExpiry || 'Seumur Hidup'}</strong></div>
+                `}
+                <button type="submit" class="bg-teal-600 hover:bg-teal-700 text-white font-semibold px-4 py-2 rounded-lg transition shadow-sm">Simpan Identitas Klinik</button>
+              </div>
+            </form>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+              <h2 class="text-sm font-bold text-slate-900">Daftar Akun Staf Klinik</h2>
+              <button onclick="openAddUserModal()" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold px-3 py-2 rounded-lg inline-flex items-center gap-1">
+                <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Tambah Staf
+              </button>
+            </div>
+            <div class="overflow-x-auto scroll-thin">
+              <table class="w-full text-left text-xs min-w-[600px]">
+                <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+                  <tr>
+                    <th class="px-4 py-3">Nama Staf</th>
+                    <th class="px-4 py-3">Peran</th>
+                    <th class="px-4 py-3">STR / SIP</th>
+                    <th class="px-4 py-3 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${state.users.map(u => `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="px-4 py-3 font-semibold text-slate-900">${u.name}</td>
+                      <td class="px-4 py-3">${ROLE_META[u.role]?.roleLabel || u.role}</td>
+                      <td class="px-4 py-3 font-mono text-[11px] text-slate-500">${u.str} / ${u.sip}</td>
+                      <td class="px-4 py-3 text-center">
+                        <button onclick="toggleUserActive('${u.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold transition ${u.active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">
+                          ${u.active ? 'Aktif' : 'Nonaktif'}
+                        </button>
+                      </td>
+                    </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100">
+              <h2 class="text-sm font-bold text-slate-900">Matriks Hak Akses Modul (RBAC)</h2>
+              <p class="text-xs text-slate-500">Centang / hilangkan centang untuk langsung mengubah visibilitas menu sidebar tiap peran.</p>
+            </div>
+            <div class="overflow-x-auto scroll-thin">
+              <table class="w-full text-left text-xs min-w-[540px]">
+                <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+                  <tr>
+                    <th class="px-4 py-3">Modul Aplikasi</th>
+                    ${roles.map(r => `<th class="px-4 py-3 text-center">${ROLE_META[r].roleLabel}</th>`).join('')}
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${NAV_ITEMS.map(item => `
+                    <tr>
+                      <td class="px-4 py-2.5 font-medium text-slate-800">${item.label}</td>
+                      ${roles.map(r => {
+                        const checked = state.rbac[r][item.id];
+                        const locked = r === 'owner' && item.id === 'akun';
+                        return `<td class="px-4 py-2.5 text-center">
+                          <input type="checkbox" ${checked ? 'checked' : ''} ${locked ? 'disabled' : ''} onchange="toggleRbac('${r}', '${item.id}', this.checked)" class="w-4 h-4 accent-teal-600 rounded cursor-pointer" />
+                        </td>`;
+                      }).join('')}
+                    </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function toggleUserActive(id) {
+      const u = state.users.find(x => x.id === id);
+      if (!u) return;
+      u.active = !u.active;
+      renderView();
+      apiPost('toggleUserActive', { userId: id });
+      showToast(`Status akun ${u.name} diubah ke ${u.active ? 'Aktif' : 'Nonaktif'}.`, 'success');
+    }
+
+    function toggleRbac(role, modId, val) {
+      state.rbac[role][modId] = val;
+      renderSidebar();
+      apiPost('updateRbac', { role, modId, val });
+      showToast(`Hak akses ${ROLE_META[role].roleLabel} diperbarui.`, 'success');
+    }
+
+    function openAddUserModal() {
+      openModal('Tambah Akun Staf Baru', `
+        <form id="add-user-form" onsubmit="submitNewUser(event)" class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-medium text-slate-600 mb-1">Username Login *</label>
+              <input id="usr-username" required placeholder="mis: drg_anisa" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+            </div>
+            <div>
+              <label class="block font-medium text-slate-600 mb-1">PIN Awal *</label>
+              <input id="usr-pin" required value="1234" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+            </div>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-600 mb-1">Nama Lengkap *</label>
+            <input id="usr-name" required placeholder="Contoh: drg. Anisa Rahayu" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+          </div>
+          <div>
+            <label class="block font-medium text-slate-600 mb-1">Peran</label>
+            <select id="usr-role" class="w-full border border-slate-200 rounded-lg px-3 py-2 bg-white">
+              <option value="dokter">Dokter Gigi</option>
+              <option value="perawat">Perawat / Analis Lab</option>
+              <option value="kasir">Resepsionis / Kasir</option>
+              <option value="owner">Owner / Admin</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-medium text-slate-600 mb-1">No. STR</label>
+              <input id="usr-str" placeholder="Opsional" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+            </div>
+            <div>
+              <label class="block font-medium text-slate-600 mb-1">No. SIP</label>
+              <input id="usr-sip" placeholder="Opsional" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+            </div>
+          </div>
+        </form>
+      `, `
+        <button onclick="closeModal()" class="px-3 py-2 text-xs font-medium bg-white border border-slate-200 rounded-lg">Batal</button>
+        <button type="submit" form="add-user-form" class="px-4 py-2 text-xs font-semibold bg-teal-600 text-white rounded-lg">Simpan Akun</button>
+      `);
+    }
+
+    function submitNewUser(e) {
+      e.preventDefault();
+      const tr = getTierRules();
+      if (state.users.filter(u => u.active).length >= tr.maxUsers) {
+        showToast('Paket ' + tr.label + ' maksimal ' + tr.maxUsers + ' akun aktif. Upgrade ke Professional.', 'warning');
+        return;
+      }
+      state.users.push({
+        id: 'U' + Date.now(),
+        username: (document.getElementById('usr-username').value.trim() || 'user').toLowerCase(),
+        pin: document.getElementById('usr-pin').value.trim() || '1234',
+        name: document.getElementById('usr-name').value.trim(),
+        role: document.getElementById('usr-role').value,
+        str: document.getElementById('usr-str').value.trim() || '-',
+        sip: document.getElementById('usr-sip').value.trim() || '-',
+        active: true,
+      });
+      closeModal();
+      renderView();
+      const lastU = state.users[state.users.length - 1];
+      apiPost('addUser', lastU);
+      showToast('Akun staf baru ditambahkan.', 'success');
+    }
+
+
+    // =========================================================================
+    // PWA SERVICE WORKER & INSTALL PROMPT (Android Chrome / Desktop / iOS Safari)
+    // =========================================================================
+    let deferredInstallPrompt = null;
+
+    function isAppInstalled() {
+      return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    }
+
+    function showPwaBanner(isIosGuide = false) {
+      if (isAppInstalled()) return;
+      try {
+        if (sessionStorage.getItem('dentacare_pwa_dismissed') === '1') return;
+      } catch (e) {}
+      const banner = document.getElementById('pwa-install-banner');
+      const txt = document.getElementById('pwa-install-text');
+      const btn = document.getElementById('pwa-install-btn');
+      if (!banner) return;
+      if (isIosGuide) {
+        if (txt) txt.textContent = 'Di Safari iPhone/iPad: ketuk ikon Bagikan (Share) lalu pilih "Tambahkan ke Layar Utama".';
+        if (btn) btn.classList.add('hidden');
+      } else {
+        if (txt) txt.textContent = 'Pasang di layar utama HP agar lebih cepat dibuka seperti aplikasi Android.';
+        if (btn) btn.classList.remove('hidden');
+      }
+      banner.classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function dismissPwaBanner() {
+      const banner = document.getElementById('pwa-install-banner');
+      if (banner) banner.classList.add('hidden');
+      try { sessionStorage.setItem('dentacare_pwa_dismissed', '1'); } catch (e) {}
+    }
+
+    async function triggerPwaInstall() {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const { outcome } = await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        dismissPwaBanner();
+        if (outcome === 'accepted') {
+          showToast('Aplikasi DentaCare sedang dipasang ke layar utama!', 'success');
+        }
+      } else {
+        showToast('Buka menu browser (⋮) lalu pilih "Instal aplikasi" / "Tambahkan ke layar utama".', 'warning');
+        dismissPwaBanner();
+      }
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      showPwaBanner(false);
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      const banner = document.getElementById('pwa-install-banner');
+      if (banner) banner.classList.add('hidden');
+      showToast('DentaCare berhasil terinstal di perangkat Anda!', 'success');
+    });
+
+    function initPwa() {
+      try {
+        if ('serviceWorker' in navigator && location.protocol === 'https:') {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        }
+      } catch (e) {}
+      if (!isAppInstalled()) {
+        const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+        if (isIos) {
+          setTimeout(() => showPwaBanner(true), 1200);
+        }
+      }
+    }
+
+    // Boot
+
+    function applyClinicBranding() {
+      const name = state.clinic.name || 'DentaCare';
+      const addr = state.clinic.address || '';
+      const ln = document.getElementById('login-clinic-name');
+      const la = document.getElementById('login-clinic-addr');
+      const sn = document.getElementById('sidebar-clinic-name');
+      if (ln) ln.textContent = name;
+      if (la) la.textContent = addr;
+      if (sn) sn.textContent = name;
+      document.title = name + ' — Manajemen Klinik Gigi';
+    }
+
+    function quickFillLogin(uname) {
+      const uEl = document.getElementById('login-username');
+      const pEl = document.getElementById('login-pin');
+      if (uEl) uEl.value = uname;
+      if (pEl) pEl.value = '1234';
+    }
+
+    function applyLoggedInUser(user) {
+      state.currentUser = user;
+      state.currentRole = user.role || 'owner';
+      const meta = ROLE_META[state.currentRole] || ROLE_META.owner;
+      const initials = (user.name || meta.name).split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+      document.getElementById('user-avatar').textContent = initials;
+      document.getElementById('user-display-name').textContent = user.name || meta.name;
+      document.getElementById('user-display-role').textContent = meta.roleLabel;
+      document.getElementById('login-screen').classList.add('hidden');
+      if (!state.rbac[state.currentRole][state.activeView]) {
+        const firstAllowed = NAV_ITEMS.find(n => state.rbac[state.currentRole][n.id]);
+        state.activeView = firstAllowed ? firstAllowed.id : 'dashboard';
+      }
+      renderSidebar();
+      renderView();
+    }
+
+    async function handleLoginSubmit(e) {
+      e.preventDefault();
+      const username = (document.getElementById('login-username').value || '').trim().toLowerCase();
+      const pin = (document.getElementById('login-pin').value || '').trim();
+      const errEl = document.getElementById('login-error');
+      const btn = document.getElementById('login-submit-btn');
+      errEl.classList.add('hidden');
+
+      const apiUrl = getApiUrl();
+      if (apiUrl) {
+        if (btn) btn.disabled = true;
+        const data = await apiPost('login', { username, pin });
+        if (btn) btn.disabled = false;
+        if (!data || !data.ok) {
+          errEl.textContent = (data && data.error) || 'Login gagal. Periksa username & PIN.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        state.sessionToken = data.token;
+        try { localStorage.setItem('dentacare_session', JSON.stringify({ token: data.token, user: data.user })); } catch (err) {}
+        applyLoggedInUser(data.user);
+        await syncFromServer();
+        showToast('Selamat datang, ' + data.user.name + '!', 'success');
+      } else {
+        // Mode Demo Lokal
+        const found = state.users.find(u => (u.username || '').toLowerCase() === username && (u.pin || '1234') === pin);
+        if (!found) {
+          errEl.textContent = 'Username atau PIN salah. (Mode Demo: owner / dokter / perawat / kasir, PIN 1234)';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        if (!found.active) {
+          errEl.textContent = 'Akun ini sedang dinonaktifkan.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        state.sessionToken = 'demo-session';
+        applyLoggedInUser(found);
+        showToast('Masuk Mode Demo sebagai ' + found.name, 'success');
+      }
+    }
+
+    function handleLogout(silent = false) {
+      const apiUrl = getApiUrl();
+      if (apiUrl && state.sessionToken && state.sessionToken !== 'demo-session') {
+        fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'logout', token: state.sessionToken }),
+        }).catch(() => {});
+      }
+      state.sessionToken = '';
+      state.currentUser = null;
+      try { localStorage.removeItem('dentacare_session'); } catch (e) {}
+      document.getElementById('login-pin').value = '';
+      document.getElementById('login-screen').classList.remove('hidden');
+      if (!silent) showToast('Anda telah keluar dari aplikasi.', 'success');
+    }
+
+    async function saveClinicSettings(e) {
+      e.preventDefault();
+      const updated = {
+        name: document.getElementById('wl-name').value.trim(),
+        phone: document.getElementById('wl-phone').value.trim(),
+        address: document.getElementById('wl-address').value.trim(),
+        footer: document.getElementById('wl-footer').value.trim(),
+      };
+      state.clinic = { ...state.clinic, ...updated };
+      applyClinicBranding();
+      await apiPost('updateSettings', updated);
+      showToast('Identitas white-label klinik berhasil disimpan!', 'success');
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      updateApiBadge();
+      applyClinicBranding();
+      const dtEl = document.getElementById('today-date-label');
+      if (dtEl) {
+        const months = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+        const nowD = new Date();
+        dtEl.innerHTML = '<i data-lucide="calendar" class="w-3.5 h-3.5"></i> ' + nowD.getDate() + ' ' + months[nowD.getMonth()] + ' ' + nowD.getFullYear();
+      }
+      initPwa();
+      if (window.lucide) lucide.createIcons();
+      const apiUrl = getApiUrl();
+      if (apiUrl) {
+        // Ambil nama & alamat klinik untuk tampilan layar login
+        try {
+          const res = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'publicSettings' }),
+          });
+          const pub = await res.json();
+          if (pub && pub.ok && pub.clinic) {
+            state.clinic = { ...state.clinic, ...pub.clinic };
+            applyClinicBranding();
+          }
+        } catch (err) {}
+        document.getElementById('login-demo-hint').classList.add('hidden');
+        // Pulihkan sesi login jika masih aktif
+        try {
+          const saved = JSON.parse(localStorage.getItem('dentacare_session') || 'null');
+          if (saved && saved.token && saved.user) {
+            state.sessionToken = saved.token;
+            applyLoggedInUser(saved.user);
+            if (navigator.onLine) { await flushOfflineQueue(false); await syncFromServer(); } else { loadLocalSnapshot(); applyClinicBranding(); }
+            return;
+          }
+        } catch (err) {}
+      }
+      renderSidebar();
+      renderView();
+    });
+  </script>
+</body>
+</html>
