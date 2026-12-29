@@ -218,7 +218,7 @@
     // Isi DEFAULT_API_URL dengan URL /exec hasil deploy Kode.gs jika ingin
     // langsung terhubung permanen tanpa input lewat tombol di header.
     // =========================================================================
-    const DEFAULT_API_URL = '';
+    const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycby1bmqT3No7hn8s3Vg_cPaGzYxE6mTF7FEIiz1i2zNgvdm7rzNckH7MrR6ipcpAKpAW/exec';
     const API_STORAGE_KEY = 'dentacare_gas_api_url';
 
     function getApiUrl() {
@@ -545,10 +545,19 @@
     ];
 
     let MEDICINE_MASTER = [
-      { id: 'MED01', name: 'Asam Mefenamat 500mg (10 tab)', price: 15000, invId: 'INV05' },
-      { id: 'MED02', name: 'Amoxicillin 500mg (10 kap)', price: 22000, invId: 'INV06' },
-      { id: 'MED03', name: 'Chlorhexidine Obat Kumur 60ml', price: 35000, invId: null },
+      { id: 'MED01', name: 'Asam Mefenamat 500mg', price: 15000, invId: 'INV05', unitLabel: 'tablet', qtyPerStrip: 10, priceUnit: 1500 },
+      { id: 'MED02', name: 'Amoxicillin 500mg', price: 22000, invId: 'INV06', unitLabel: 'kapsul', qtyPerStrip: 10, priceUnit: 2200 },
+      { id: 'MED03', name: 'Chlorhexidine Obat Kumur 60ml', price: 35000, invId: null, unitLabel: 'botol', qtyPerStrip: 1, priceUnit: 35000 },
     ];
+
+    function getMedUnitInfo(med) {
+      if (!med) return { unitLabel: 'tablet', qtyPerStrip: 1, priceStrip: 0, priceUnit: 0 };
+      const unitLabel = String(med.unitLabel || 'tablet').trim() || 'tablet';
+      const qtyPerStrip = Math.max(1, Number(med.qtyPerStrip) || 1);
+      const priceStrip = Number(med.price) || 0;
+      const priceUnit = Number(med.priceUnit) > 0 ? Number(med.priceUnit) : (qtyPerStrip > 1 ? Math.round(priceStrip / qtyPerStrip) : priceStrip);
+      return { unitLabel, qtyPerStrip, priceStrip, priceUnit };
+    }
 
     let LAB_MASTER = [
       { id: 'LAB01', name: 'Gula Darah Sewaktu (GDS)', unit: 'mg/dL', min: 70, max: 140, price: 30000, invId: '', qtyUse: 1 },
@@ -751,7 +760,7 @@
       const label = {
         menunggu: 'Menunggu',
         pemeriksaan: 'Asesmen / Lab',
-        dokter: 'Ruang Dokter',
+        dokter: 'Ruang Tindakan',
         kasir: 'Siap Bayar',
         selesai: 'Selesai',
       };
@@ -1753,7 +1762,7 @@
       renderSidebar();
       renderView();
       apiPost('saveExam', { visitId: visit.id, complaint: visit.complaint, vitals: visit.vitals, labResults: visit.labResults, deductions: labDeds });
-      showToast(`Pemeriksaan & hasil lab tersimpan.${labDedCount > 0 ? ` ${labDedCount} reagen lab terpotong dari stok.` : ''} Pasien masuk Ruang Dokter.`, 'success');
+      showToast(`Pemeriksaan & hasil lab tersimpan.${labDedCount > 0 ? ` ${labDedCount} reagen lab terpotong dari stok.` : ''} Pasien masuk Ruang Tindakan.`, 'success');
     }
 
     function previewLabReport(visitId) {
@@ -1929,16 +1938,52 @@
                 <div class="min-w-0 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
                   <h3 class="text-sm font-bold text-slate-900">Resep / Obat Tambahan</h3>
                   <div class="space-y-2">
-                    <select id="add-med-id" class="w-full min-w-0 text-xs border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
-                      ${MEDICINE_MASTER.map(m => `<option value="${m.id}">${m.name} — ${rp(m.price)}</option>`).join('')}
+                    <select id="add-med-id" onchange="syncMedUnitDropdown()" class="w-full min-w-0 text-xs border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
+                      ${MEDICINE_MASTER.map(m => {
+                        const info = getMedUnitInfo(m);
+                        const label = info.qtyPerStrip > 1 ? `${m.name} — ${rp(info.priceStrip)}/strip (${info.qtyPerStrip} ${info.unitLabel}) · ${rp(info.priceUnit)}/${info.unitLabel}` : `${m.name} — ${rp(info.priceStrip)}/${info.unitLabel}`;
+                        return `<option value="${m.id}">${label}</option>`;
+                      }).join('')}
                     </select>
-                    <button type="button" onclick="addMedicine('${visit.id}')" class="w-full bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3 py-2 rounded-lg">+ Obat</button>
+                    <div class="grid grid-cols-12 gap-2">
+                      <input id="add-med-qty" type="number" min="1" value="1" title="Jumlah" placeholder="Qty" class="col-span-2 min-w-0 text-xs border border-slate-200 rounded-lg px-1.5 py-2 text-center font-semibold" />
+                      <select id="add-med-unit" class="col-span-4 min-w-0 text-xs border border-slate-200 rounded-lg px-1.5 py-2 bg-white font-medium">
+                        ${(() => {
+                          const info = getMedUnitInfo(MEDICINE_MASTER[0]);
+                          return info.qtyPerStrip > 1
+                            ? `<option value="strip">strip (${info.qtyPerStrip})</option><option value="unit">${info.unitLabel}</option>`
+                            : `<option value="unit">${info.unitLabel}</option>`;
+                        })()}
+                      </select>
+                      <input id="add-med-signa" list="signa-options" placeholder="Aturan (3×1)" class="col-span-6 min-w-0 text-xs border border-slate-200 rounded-lg px-2 py-2" />
+                      <datalist id="signa-options">
+                        <option value="1×1 sehari"></option>
+                        <option value="1×1 malam hari"></option>
+                        <option value="2×1 sesudah makan"></option>
+                        <option value="2×1 sebelum makan"></option>
+                        <option value="3×1 sesudah makan"></option>
+                        <option value="3×1 sebelum makan"></option>
+                        <option value="3×1 bila nyeri"></option>
+                        <option value="2×1 kumur (jangan ditelan)"></option>
+                      </datalist>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                      <button type="button" onclick="addMedicine('${visit.id}')" class="w-full bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3 py-2 rounded-lg">+ Obat</button>
+                      <button type="button" onclick="openRacikanModal('${visit.id}')" class="w-full bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs font-semibold px-3 py-2 rounded-lg">+ Racikan / Puyer</button>
+                    </div>
                   </div>
                   <div class="divide-y divide-slate-100 text-xs">
                     ${visit.medicines.map((m, idx) => `
-                      <div class="py-2 flex items-center justify-between gap-2">
-                        <span class="font-medium text-slate-800">${m.name} (x${m.qty})</span>
-                        <div class="flex items-center gap-2">
+                      <div class="py-2 flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                          <div class="font-medium text-slate-800 flex items-center flex-wrap gap-1">
+                            ${m.isRacikan ? `<span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-amber-100 text-amber-800">RACIKAN</span>` : ''}
+                            <span>${m.name} ${m.isRacikan ? '' : `(x${m.qty}${m.unit ? ' ' + m.unit : ''})`}</span>
+                          </div>
+                          ${m.isRacikan && m.components?.length ? `<div class="text-[10px] text-slate-500 mt-0.5">Komposisi: ${m.components.map(c => `${c.name} x${c.qty}`).join(', ')}${m.jasaRacik ? ` · Jasa ${rp(m.jasaRacik)}` : ''}</div>` : ''}
+                          ${m.signa ? `<div class="text-[11px] text-teal-700 font-medium mt-0.5">Aturan: ${m.signa}</div>` : ''}
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
                           <span class="font-semibold">${rp(m.price * m.qty)}</span>
                           <button type="button" onclick="removeMedicine('${visit.id}', ${idx})" class="text-rose-500 hover:text-rose-700"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
                         </div>
@@ -1994,13 +2039,172 @@
       renderView();
     }
 
+    function syncMedUnitDropdown() {
+      const medId = document.getElementById('add-med-id')?.value;
+      const sel = document.getElementById('add-med-unit');
+      if (!sel) return;
+      const med = MEDICINE_MASTER.find(m => m.id === medId);
+      const info = getMedUnitInfo(med);
+      sel.innerHTML = info.qtyPerStrip > 1
+        ? `<option value="strip">strip (${info.qtyPerStrip})</option><option value="unit">${info.unitLabel}</option>`
+        : `<option value="unit">${info.unitLabel}</option>`;
+    }
+
     function addMedicine(visitId) {
       const v = state.visits.find(x => x.id === visitId);
       const medId = document.getElementById('add-med-id').value;
+      const qty = Math.max(1, Number(document.getElementById('add-med-qty')?.value) || 1);
+      const mode = document.getElementById('add-med-unit')?.value || 'unit';
+      const signa = (document.getElementById('add-med-signa')?.value || '').trim();
       const med = MEDICINE_MASTER.find(m => m.id === medId);
       if (!v || !med) return;
-      v.medicines.push({ id: med.id, name: med.name, qty: 1, price: med.price });
+      const info = getMedUnitInfo(med);
+      const isStrip = mode === 'strip' && info.qtyPerStrip > 1;
+      const unit = isStrip ? 'strip' : info.unitLabel;
+      const unitPrice = isStrip ? info.priceStrip : info.priceUnit;
+      const stockQty = isStrip ? (qty * info.qtyPerStrip) : qty;
+      v.medicines.push({ id: med.id, name: med.name, qty, unit, price: unitPrice, stockQty, signa });
       renderView();
+      showToast(`${med.name} (x${qty} ${unit})${signa ? ' · ' + signa : ''} ditambahkan.`, 'success');
+    }
+
+    let racikanCompDraft = [];
+
+    function openRacikanModal(visitId) {
+      const firstMed = MEDICINE_MASTER[0];
+      racikanCompDraft = firstMed ? [{ id: firstMed.id, qty: 1 }] : [];
+      openModal('Buat Resep Racikan / Puyer', `
+        <form id="racikan-form" onsubmit="submitRacikan(event, '${visitId}')" class="space-y-3 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block font-medium text-slate-600 mb-1">Nama Racikan *</label>
+              <input id="rck-name" required value="Puyer Racikan Anak" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-medium text-slate-600 mb-1">Jumlah (No.)</label>
+                <input id="rck-packs" type="number" min="1" value="10" class="w-full border border-slate-200 rounded-lg px-2.5 py-2 text-center font-semibold" />
+              </div>
+              <div>
+                <label class="block font-medium text-slate-600 mb-1">Bentuk</label>
+                <select id="rck-unit" class="w-full border border-slate-200 rounded-lg px-2 py-2 bg-white">
+                  <option value="bungkus">bungkus</option>
+                  <option value="kapsul">kapsul</option>
+                  <option value="pot">pot</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block font-medium text-slate-600 mb-1">Aturan Pakai (Signa)</label>
+              <input id="rck-signa" list="signa-options" value="3×1 bungkus sesudah makan" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+            </div>
+            <div>
+              <label class="block font-medium text-slate-600 mb-1">Jasa Racik (Rp)</label>
+              <input id="rck-jasa" type="number" min="0" value="5000" oninput="updateRacikanTotalPreview()" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+            </div>
+          </div>
+          <div class="border-t border-slate-100 pt-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="font-semibold text-slate-700">Komponen Obat (potong stok otomatis)</label>
+              <button type="button" onclick="addRacikanCompRow()" class="text-[11px] font-semibold text-teal-700 hover:text-teal-800">+ Tambah Bahan</button>
+            </div>
+            <div id="rck-comp-list" class="space-y-2"></div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+            <span class="font-medium text-slate-600">Estimasi Harga Racikan</span>
+            <span id="rck-total-preview" class="text-sm font-bold text-teal-700">Rp 0</span>
+          </div>
+        </form>
+      `, `
+        <button onclick="closeModal()" class="px-3 py-2 text-xs font-medium bg-white border border-slate-200 rounded-lg">Batal</button>
+        <button type="submit" form="racikan-form" class="px-4 py-2 text-xs font-semibold bg-teal-600 text-white rounded-lg">Tambahkan Racikan</button>
+      `);
+      renderRacikanCompRows();
+    }
+
+    function renderRacikanCompRows() {
+      const box = document.getElementById('rck-comp-list');
+      if (!box) return;
+      box.innerHTML = racikanCompDraft.map((row, idx) => `
+        <div class="flex gap-2 items-center">
+          <select onchange="racikanCompDraft[${idx}].id=this.value; updateRacikanTotalPreview()" class="flex-1 min-w-0 border border-slate-200 rounded-lg px-2 py-1.5 bg-white text-xs">
+            ${MEDICINE_MASTER.map(m => {
+              const info = getMedUnitInfo(m);
+              return `<option value="${m.id}" ${m.id===row.id?'selected':''}>${m.name} — ${rp(info.priceUnit)}/${info.unitLabel}</option>`;
+            }).join('')}
+          </select>
+          <input type="number" step="0.5" min="0.5" value="${row.qty}" oninput="racikanCompDraft[${idx}].qty=Number(this.value)||0; updateRacikanTotalPreview()" class="w-16 border border-slate-200 rounded-lg px-2 py-1.5 text-center font-semibold text-xs" />
+          <button type="button" onclick="removeRacikanCompRow(${idx})" class="text-rose-500 hover:text-rose-700 px-1.5 py-1" title="Hapus bahan">&times;</button>
+        </div>
+      `).join('');
+      updateRacikanTotalPreview();
+    }
+
+    function addRacikanCompRow() {
+      const firstMed = MEDICINE_MASTER[0];
+      if (!firstMed) return;
+      racikanCompDraft.push({ id: firstMed.id, qty: 1 });
+      renderRacikanCompRows();
+    }
+
+    function removeRacikanCompRow(idx) {
+      if (racikanCompDraft.length <= 1) return;
+      racikanCompDraft.splice(idx, 1);
+      renderRacikanCompRows();
+    }
+
+    function updateRacikanTotalPreview() {
+      const el = document.getElementById('rck-total-preview');
+      if (!el) return;
+      const jasa = Math.max(0, Number(document.getElementById('rck-jasa')?.value) || 0);
+      const sum = racikanCompDraft.reduce((s, r) => {
+        const m = MEDICINE_MASTER.find(x => x.id === r.id);
+        return s + (m ? (getMedUnitInfo(m).priceUnit * (Number(r.qty) || 0)) : 0);
+      }, 0);
+      el.textContent = rp(Math.round(sum + jasa));
+    }
+
+    function submitRacikan(e, visitId) {
+      e.preventDefault();
+      const v = state.visits.find(x => x.id === visitId);
+      if (!v) return;
+      const validComps = racikanCompDraft
+        .map(r => {
+          const m = MEDICINE_MASTER.find(x => x.id === r.id);
+          const q = Number(r.qty) || 0;
+          if (!m || q <= 0) return null;
+          const info = getMedUnitInfo(m);
+          return { id: m.id, name: m.name, qty: q, unit: info.unitLabel, price: info.priceUnit, invId: m.invId || null };
+        })
+        .filter(Boolean);
+      if (!validComps.length) {
+        showToast('Tambahkan minimal 1 bahan obat untuk racikan.', 'warning');
+        return;
+      }
+      const rName = document.getElementById('rck-name').value.trim() || 'Puyer Racikan';
+      const packs = Math.max(1, Number(document.getElementById('rck-packs').value) || 1);
+      const unit = document.getElementById('rck-unit').value || 'bungkus';
+      const signa = document.getElementById('rck-signa').value.trim();
+      const jasa = Math.max(0, Number(document.getElementById('rck-jasa').value) || 0);
+      const compSum = validComps.reduce((s, c) => s + (c.price * c.qty), 0);
+      const totalPrice = Math.round(compSum + jasa);
+      v.medicines.push({
+        id: 'RCK-' + Date.now(),
+        isRacikan: true,
+        name: `${rName} (No. ${packs} ${unit})`,
+        qty: 1,
+        price: totalPrice,
+        signa,
+        jasaRacik: jasa,
+        packs,
+        unit,
+        components: validComps,
+      });
+      closeModal();
+      renderView();
+      showToast(`${rName} (No. ${packs} ${unit}) ditambahkan ke resep.`, 'success');
     }
 
     function removeMedicine(visitId, idx) {
@@ -2032,12 +2236,25 @@
           }
         });
         (v.medicines || []).forEach(m => {
-          const med = MEDICINE_MASTER.find(x => x.id === m.id);
-          if (med && med.invId) {
-            const mq = Number(m.qty) || 1;
-            const inv = state.inventory.find(i => i.id === med.invId);
-            if (inv && inv.qty > 0) { inv.qty = Math.max(0, inv.qty - mq); deducted += mq; }
-            deds.push({ invId: med.invId, qty: mq, reason: 'Obat ' + v.id });
+          if (m.isRacikan && Array.isArray(m.components)) {
+            m.components.forEach(c => {
+              const med = MEDICINE_MASTER.find(x => x.id === c.id);
+              const invId = (med && med.invId) || c.invId;
+              if (invId) {
+                const cq = Number(c.qty) || 0;
+                const inv = state.inventory.find(i => i.id === invId);
+                if (inv && inv.qty > 0 && cq > 0) { inv.qty = Math.max(0, inv.qty - cq); deducted += cq; }
+                if (cq > 0) deds.push({ invId, qty: cq, reason: 'Racikan ' + v.id });
+              }
+            });
+          } else {
+            const med = MEDICINE_MASTER.find(x => x.id === m.id);
+            if (med && med.invId) {
+              const mq = Number(m.stockQty) || (Number(m.qty) || 1);
+              const inv = state.inventory.find(i => i.id === med.invId);
+              if (inv && inv.qty > 0) { inv.qty = Math.max(0, inv.qty - mq); deducted += mq; }
+              deds.push({ invId: med.invId, qty: mq, reason: 'Obat ' + v.id });
+            }
           }
         });
       }
@@ -2147,7 +2364,7 @@
                   <div class="space-y-2 text-xs mb-4">
                     ${visit.treatments.map(t => `<div class="flex justify-between"><span>${t.name} [${t.tooth}]</span><span class="font-semibold">${rp(t.price)}</span></div>`).join('')}
                     ${visit.labResults.map(r => { const l = getLab(r.labId); return `<div class="flex justify-between"><span>Lab: ${l.name}</span><span class="font-semibold">${rp(l.price)}</span></div>`; }).join('')}
-                    ${visit.medicines.map(m => `<div class="flex justify-between"><span>Obat: ${m.name} x${m.qty}</span><span class="font-semibold">${rp(m.price * m.qty)}</span></div>`).join('')}
+                    ${visit.medicines.map(m => `<div class="flex justify-between gap-2"><div><span>${m.isRacikan ? 'Racikan: ' : 'Obat: '}${m.name}${m.isRacikan ? '' : ` x${m.qty}${m.unit ? ' ' + m.unit : ''}`}</span>${m.isRacikan && m.components?.length ? `<div class="text-[10px] text-slate-500">${m.components.map(c => `${c.name} x${c.qty}`).join(', ')}</div>` : ''}${m.signa ? `<div class="text-[11px] text-teal-700">${m.signa}</div>` : ''}</div><span class="font-semibold shrink-0">${rp(m.price * m.qty)}</span></div>`).join('')}
                     <div class="border-t border-slate-200 pt-2.5 flex justify-between text-sm font-bold text-slate-900">
                       <span>Total Tagihan</span>
                       <span id="cashier-total-label">${rp(totals.grandTotal)}</span>
@@ -2268,7 +2485,7 @@
           <div class="border-y border-dashed border-slate-300 py-2 space-y-1">
             ${v ? v.treatments.map(t => `<div class="flex justify-between gap-2"><span>${t.name}</span><span>${rp(t.price)}</span></div>`).join('') : `<div class="flex justify-between"><span>Tindakan Gigi</span><span>${rp(inv.dentalTotal)}</span></div>`}
             ${inv.labTotal > 0 ? `<div class="flex justify-between"><span>Lab Kimia Darah</span><span>${rp(inv.labTotal)}</span></div>` : ''}
-            ${inv.medTotal > 0 ? `<div class="flex justify-between"><span>Obat & Resep</span><span>${rp(inv.medTotal)}</span></div>` : ''}
+            ${(v && v.medicines && v.medicines.length) ? v.medicines.map(m => `<div><div class="flex justify-between gap-2"><span>${m.name}${m.isRacikan ? '' : ` x${m.qty}${m.unit ? ' ' + m.unit : ''}`}</span><span>${rp((Number(m.price)||0) * (Number(m.qty)||1))}</span></div>${m.isRacikan && m.components?.length ? `<div class="text-[9px] text-slate-500 pl-1">Isi: ${m.components.map(c => `${c.name} x${c.qty}`).join(', ')}</div>` : ''}${m.signa ? `<div class="text-[9px] text-slate-500 pl-1">Aturan: ${m.signa}</div>` : ''}</div>`).join('') : (inv.medTotal > 0 ? `<div class="flex justify-between"><span>Obat & Resep</span><span>${rp(inv.medTotal)}</span></div>` : '')}
           </div>
           <div class="space-y-0.5">
             <div class="flex justify-between font-bold text-xs"><span>TOTAL</span><span>${rp(inv.total)}</span></div>
@@ -2513,7 +2730,7 @@
               ${MEDICINE_MASTER.map(x => `
                 <tr class="hover:bg-slate-50/70">
                   <td class="px-4 py-3 font-mono text-[11px] text-slate-500">${x.id}</td>
-                  <td class="px-4 py-3 font-semibold text-slate-900">${x.name}${x.invId ? `<div class="text-[10px] font-normal text-teal-700 mt-0.5">Terhubung stok: ${x.invId}</div>` : ''}</td>
+                  <td class="px-4 py-3 font-semibold text-slate-900">${x.name}<div class="text-[10px] font-normal text-slate-500 mt-0.5">${(() => { const info = getMedUnitInfo(x); return info.qtyPerStrip > 1 ? `1 strip = ${info.qtyPerStrip} ${info.unitLabel} · Ecer ${rp(info.priceUnit)}/${info.unitLabel}` : `Satuan: ${info.unitLabel}`; })()}${x.invId ? ` · <span class="text-teal-700">Stok ${x.invId}</span>` : ''}</div></td>
                   <td class="px-4 py-3 text-right font-bold text-teal-700">${rp(x.price)}</td>
                   <td class="px-4 py-3 text-right space-x-1">
                     <button onclick="openMasterModal('medicine','${x.id}')" class="px-2 py-1 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 rounded-lg">Edit</button>
@@ -2574,6 +2791,29 @@
               </div>
             </div>` : ''}
           ${type === 'medicine' ? `
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block font-medium text-slate-600 mb-1">Satuan Dasar</label>
+                <input id="mst-unit-label" list="med-unit-options" value="${ex ? (ex.unitLabel || 'tablet') : 'tablet'}" class="w-full border border-slate-200 rounded-lg px-2.5 py-2" />
+                <datalist id="med-unit-options">
+                  <option value="tablet"></option>
+                  <option value="kapsul"></option>
+                  <option value="kaplet"></option>
+                  <option value="botol"></option>
+                  <option value="sachet"></option>
+                  <option value="tube"></option>
+                </datalist>
+              </div>
+              <div>
+                <label class="block font-medium text-slate-600 mb-1">Isi / Strip</label>
+                <input id="mst-qty-per-strip" type="number" min="1" value="${ex ? (ex.qtyPerStrip || 10) : 10}" placeholder="mis: 4, 6, 10" class="w-full border border-slate-200 rounded-lg px-2.5 py-2" />
+              </div>
+              <div>
+                <label class="block font-medium text-slate-600 mb-1">Harga Ecer (Rp)</label>
+                <input id="mst-price-unit" type="number" min="0" value="${ex ? (ex.priceUnit || '') : ''}" placeholder="Otomatis" class="w-full border border-slate-200 rounded-lg px-2.5 py-2" />
+              </div>
+            </div>
+            <p class="text-[10px] text-slate-500">Isi <strong>1</strong> pada kolom <em>Isi / Strip</em> untuk obat non-strip (mis. botol/tube). Kosongkan Harga Ecer agar dihitung otomatis dari Harga ÷ Isi/Strip.</p>
             <div>
               <label class="block font-medium text-slate-600 mb-1">Hubungkan ke Stok Gudang (Auto-Potong)</label>
               <select id="mst-inv-id" class="w-full border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
@@ -2607,9 +2847,15 @@
           qtyUse: Number(document.getElementById('mst-qty-use')?.value) || 1,
         };
       } else {
+        const unitLabel = (document.getElementById('mst-unit-label')?.value || 'tablet').trim() || 'tablet';
+        const qtyPerStrip = Math.max(1, Number(document.getElementById('mst-qty-per-strip')?.value) || 1);
+        const rawUnitPrice = Number(document.getElementById('mst-price-unit')?.value) || 0;
         item = {
           id: existingId || ('MED' + Date.now()), name, price,
-          invId: (document.getElementById('mst-inv-id')?.value || '').trim() || null
+          invId: (document.getElementById('mst-inv-id')?.value || '').trim() || null,
+          unitLabel,
+          qtyPerStrip,
+          priceUnit: rawUnitPrice > 0 ? rawUnitPrice : (qtyPerStrip > 1 ? Math.round(price / qtyPerStrip) : price),
         };
       }
       if (existingId) {
