@@ -218,7 +218,7 @@
     // Isi DEFAULT_API_URL dengan URL /exec hasil deploy Kode.gs jika ingin
     // langsung terhubung permanen tanpa input lewat tombol di header.
     // =========================================================================
-    const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycby1bmqT3No7hn8s3Vg_cPaGzYxE6mTF7FEIiz1i2zNgvdm7rzNckH7MrR6ipcpAKpAW/exec';
+    const DEFAULT_API_URL = '';
     const API_STORAGE_KEY = 'dentacare_gas_api_url';
 
     function getApiUrl() {
@@ -551,10 +551,10 @@
     ];
 
     let LAB_MASTER = [
-      { id: 'LAB01', name: 'Gula Darah Sewaktu (GDS)', unit: 'mg/dL', min: 70, max: 140, price: 30000 },
-      { id: 'LAB02', name: 'Asam Urat', unit: 'mg/dL', min: 3.5, max: 7.2, price: 35000 },
-      { id: 'LAB03', name: 'Kolesterol Total', unit: 'mg/dL', min: 0, max: 200, price: 45000 },
-      { id: 'LAB04', name: 'Hemoglobin (Hb)', unit: 'g/dL', min: 12.0, max: 16.5, price: 25000 },
+      { id: 'LAB01', name: 'Gula Darah Sewaktu (GDS)', unit: 'mg/dL', min: 70, max: 140, price: 30000, invId: '', qtyUse: 1 },
+      { id: 'LAB02', name: 'Asam Urat', unit: 'mg/dL', min: 3.5, max: 7.2, price: 35000, invId: '', qtyUse: 1 },
+      { id: 'LAB03', name: 'Kolesterol Total', unit: 'mg/dL', min: 0, max: 200, price: 45000, invId: '', qtyUse: 1 },
+      { id: 'LAB04', name: 'Hemoglobin (Hb)', unit: 'g/dL', min: 12.0, max: 16.5, price: 25000, invId: '', qtyUse: 1 },
     ];
 
     const state = {
@@ -1715,6 +1715,7 @@
       e.preventDefault();
       const visit = state.visits.find(v => v.id === visitId);
       if (!visit) return;
+      const prevLabIds = new Set((visit.labResults || []).map(r => r.labId));
       visit.complaint = document.getElementById('exam-complaint').value.trim();
       const sys = Number(document.getElementById('exam-sys').value);
       const dia = Number(document.getElementById('exam-dia').value);
@@ -1732,12 +1733,27 @@
         }
       });
       visit.labResults = labs;
+      // Hitung pemotongan reagen lab hanya untuk parameter lab yang baru ditambahkan
+      const labDeds = [];
+      let labDedCount = 0;
+      if (getTierRules().lab) {
+        (visit.labResults || []).forEach(r => {
+          if (prevLabIds.has(r.labId)) return;
+          const lm = getLab(r.labId);
+          if (lm && lm.invId) {
+            const qUse = Number(lm.qtyUse) || 1;
+            const inv = state.inventory.find(i => i.id === lm.invId);
+            if (inv && inv.qty > 0) { inv.qty = Math.max(0, inv.qty - qUse); labDedCount += qUse; }
+            labDeds.push({ invId: lm.invId, qty: qUse, reason: 'Lab ' + visit.id });
+          }
+        });
+      }
       visit.status = 'dokter';
       state.selectedVisitForDental = visit.id;
       renderSidebar();
       renderView();
-      apiPost('saveExam', { visitId: visit.id, complaint: visit.complaint, vitals: visit.vitals, labResults: visit.labResults });
-      showToast('Pemeriksaan & hasil lab tersimpan. Pasien masuk Ruang Dokter.', 'success');
+      apiPost('saveExam', { visitId: visit.id, complaint: visit.complaint, vitals: visit.vitals, labResults: visit.labResults, deductions: labDeds });
+      showToast(`Pemeriksaan & hasil lab tersimpan.${labDedCount > 0 ? ` ${labDedCount} reagen lab terpotong dari stok.` : ''} Pasien masuk Ruang Dokter.`, 'success');
     }
 
     function previewLabReport(visitId) {
@@ -2000,24 +2016,34 @@
         showToast('Tambahkan minimal 1 tindakan, lab, atau obat terlebih dahulu.', 'warning');
         return;
       }
-      // Auto-deduct BHP stock
+      // Auto-deduct BHP tindakan & stok obat
       let deducted = 0;
+      const deds = [];
       v.treatments.forEach(t => {
         const srv = SERVICE_MASTER.find(s => s.id === t.id);
         if (srv?.uses?.length) {
           srv.uses.forEach(u => {
             const inv = state.inventory.find(i => i.id === u.invId);
             if (inv && inv.qty > 0) { inv.qty = Math.max(0, inv.qty - u.qty); deducted += u.qty; }
+            deds.push({ invId: u.invId, qty: u.qty, reason: 'Tindakan ' + v.id });
           });
+        }
+      });
+      (v.medicines || []).forEach(m => {
+        const med = MEDICINE_MASTER.find(x => x.id === m.id);
+        if (med && med.invId) {
+          const mq = Number(m.qty) || 1;
+          const inv = state.inventory.find(i => i.id === med.invId);
+          if (inv && inv.qty > 0) { inv.qty = Math.max(0, inv.qty - mq); deducted += mq; }
+          deds.push({ invId: med.invId, qty: mq, reason: 'Obat ' + v.id });
         }
       });
       v.status = 'kasir';
       state.selectedVisitForCashier = v.id;
       renderSidebar();
       renderView();
-      const deds = []; v.treatments.forEach(t => { const srv = SERVICE_MASTER.find(s => s.id === t.id); if (srv?.uses) srv.uses.forEach(u => deds.push(u)); });
       apiPost('saveDental', { visitId: v.id, odontogram: v.odontogram, treatments: v.treatments, medicines: v.medicines, doctorNote: v.doctorNote, deductions: deds, actor: (state.currentUser ? state.currentUser.name : ROLE_META[state.currentRole].name) });
-      showToast(`Tagihan dikirim ke Kasir. ${deducted > 0 ? `${deducted} item BHP otomatis terpotong dari stok.` : ''}`, 'success');
+      showToast(`Tagihan dikirim ke Kasir.${deducted > 0 ? ` ${deducted} item BHP/obat otomatis terpotong dari stok.` : ''}`, 'success');
     }
 
     // =========================================================================
@@ -2463,7 +2489,7 @@
             <tbody class="divide-y divide-slate-100">
               ${LAB_MASTER.map(x => `
                 <tr class="hover:bg-slate-50/70">
-                  <td class="px-4 py-3 font-semibold text-slate-900">${x.name}</td>
+                  <td class="px-4 py-3 font-semibold text-slate-900">${x.name}${x.invId ? `<div class="text-[10px] font-normal text-teal-700 mt-0.5">Reagen stok: ${x.invId} (${x.qtyUse || 1}x/tes)</div>` : ''}</td>
                   <td class="px-4 py-3 text-slate-600">${x.unit}</td>
                   <td class="px-4 py-3 font-mono text-[11px] text-slate-600">${x.min} – ${x.max}</td>
                   <td class="px-4 py-3 text-right font-bold text-teal-700">${rp(x.price)}</td>
@@ -2484,7 +2510,7 @@
               ${MEDICINE_MASTER.map(x => `
                 <tr class="hover:bg-slate-50/70">
                   <td class="px-4 py-3 font-mono text-[11px] text-slate-500">${x.id}</td>
-                  <td class="px-4 py-3 font-semibold text-slate-900">${x.name}</td>
+                  <td class="px-4 py-3 font-semibold text-slate-900">${x.name}${x.invId ? `<div class="text-[10px] font-normal text-teal-700 mt-0.5">Terhubung stok: ${x.invId}</div>` : ''}</td>
                   <td class="px-4 py-3 text-right font-bold text-teal-700">${rp(x.price)}</td>
                   <td class="px-4 py-3 text-right space-x-1">
                     <button onclick="openMasterModal('medicine','${x.id}')" class="px-2 py-1 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 rounded-lg">Edit</button>
@@ -2530,6 +2556,27 @@
               <div><label class="block font-medium text-slate-600 mb-1">Satuan</label><input id="mst-unit" value="${ex ? ex.unit : 'mg/dL'}" class="w-full border border-slate-200 rounded-lg px-2 py-2" /></div>
               <div><label class="block font-medium text-slate-600 mb-1">Min Normal</label><input id="mst-min" type="number" step="0.1" value="${ex ? ex.min : 0}" class="w-full border border-slate-200 rounded-lg px-2 py-2" /></div>
               <div><label class="block font-medium text-slate-600 mb-1">Max Normal</label><input id="mst-max" type="number" step="0.1" value="${ex ? ex.max : 100}" class="w-full border border-slate-200 rounded-lg px-2 py-2" /></div>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div class="col-span-2">
+                <label class="block font-medium text-slate-600 mb-1">Reagen / Strip Stok (Auto-Potong)</label>
+                <select id="mst-inv-id" class="w-full border border-slate-200 rounded-lg px-2 py-2 bg-white">
+                  <option value="">-- Tidak terhubung --</option>
+                  ${state.inventory.map(i => `<option value="${i.id}" ${(ex && ex.invId===i.id)?'selected':''}>${i.id} — ${i.name} (sisa ${i.qty} ${i.unit})</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block font-medium text-slate-600 mb-1">Pakai/Tes</label>
+                <input id="mst-qty-use" type="number" step="0.1" min="0.1" value="${ex ? (ex.qtyUse || 1) : 1}" class="w-full border border-slate-200 rounded-lg px-2 py-2" />
+              </div>
+            </div>` : ''}
+          ${type === 'medicine' ? `
+            <div>
+              <label class="block font-medium text-slate-600 mb-1">Hubungkan ke Stok Gudang (Auto-Potong)</label>
+              <select id="mst-inv-id" class="w-full border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
+                <option value="">-- Tidak terhubung --</option>
+                ${state.inventory.map(i => `<option value="${i.id}" ${(ex && ex.invId===i.id)?'selected':''}>${i.id} — ${i.name} (sisa ${i.qty} ${i.unit})</option>`).join('')}
+              </select>
             </div>` : ''}
         </form>
       `, `
@@ -2553,10 +2600,14 @@
           unit: document.getElementById('mst-unit').value.trim() || 'mg/dL',
           min: Number(document.getElementById('mst-min').value) || 0,
           max: Number(document.getElementById('mst-max').value) || 0,
+          invId: (document.getElementById('mst-inv-id')?.value || '').trim(),
+          qtyUse: Number(document.getElementById('mst-qty-use')?.value) || 1,
         };
       } else {
-        const old = existingId ? list.find(x => x.id === existingId) : null;
-        item = { id: existingId || ('MED' + Date.now()), name, price, invId: old ? old.invId : null };
+        item = {
+          id: existingId || ('MED' + Date.now()), name, price,
+          invId: (document.getElementById('mst-inv-id')?.value || '').trim() || null
+        };
       }
       if (existingId) {
         const idx = list.findIndex(x => x.id === existingId);
@@ -2655,25 +2706,32 @@
               </button>
             </div>
             <div class="overflow-x-auto scroll-thin">
-              <table class="w-full text-left text-xs min-w-[600px]">
+              <table class="w-full text-left text-xs min-w-[680px]">
                 <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
                   <tr>
                     <th class="px-4 py-3">Nama Staf</th>
+                    <th class="px-4 py-3">Username</th>
                     <th class="px-4 py-3">Peran</th>
                     <th class="px-4 py-3">STR / SIP</th>
                     <th class="px-4 py-3 text-center">Status</th>
+                    <th class="px-4 py-3 text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                   ${state.users.map(u => `
                     <tr class="hover:bg-slate-50/70">
                       <td class="px-4 py-3 font-semibold text-slate-900">${u.name}</td>
+                      <td class="px-4 py-3 font-mono text-[11px] text-slate-600">${u.username || '-'}</td>
                       <td class="px-4 py-3">${ROLE_META[u.role]?.roleLabel || u.role}</td>
                       <td class="px-4 py-3 font-mono text-[11px] text-slate-500">${u.str} / ${u.sip}</td>
                       <td class="px-4 py-3 text-center">
                         <button onclick="toggleUserActive('${u.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold transition ${u.active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">
                           ${u.active ? 'Aktif' : 'Nonaktif'}
                         </button>
+                      </td>
+                      <td class="px-4 py-3 text-right space-x-1 whitespace-nowrap">
+                        <button onclick="openEditUserModal('${u.id}')" class="px-2.5 py-1 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition">Edit</button>
+                        <button onclick="deleteUser('${u.id}')" class="px-2.5 py-1 text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg transition">Hapus</button>
                       </td>
                     </tr>`).join('')}
                 </tbody>
@@ -2711,6 +2769,97 @@
             </div>
           </div>
         </div>`;
+    }
+
+    function openEditUserModal(id) {
+      const u = state.users.find(x => x.id === id);
+      if (!u) return;
+      openModal('Edit Akun Staf', `
+        <form id="edit-user-form" onsubmit="submitEditUser(event, '${u.id}')" class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-medium text-slate-600 mb-1">Username Login *</label>
+              <input id="eusr-username" required value="${u.username || ''}" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+            </div>
+            <div>
+              <label class="block font-medium text-slate-600 mb-1">PIN Baru (kosongkan jika tetap)</label>
+              <input id="eusr-pin" placeholder="Biarkan kosong" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+            </div>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-600 mb-1">Nama Lengkap *</label>
+            <input id="eusr-name" required value="${u.name || ''}" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+          </div>
+          <div>
+            <label class="block font-medium text-slate-600 mb-1">Peran</label>
+            <select id="eusr-role" class="w-full border border-slate-200 rounded-lg px-3 py-2 bg-white">
+              <option value="dokter" ${u.role==='dokter'?'selected':''}>Dokter Gigi</option>
+              <option value="perawat" ${u.role==='perawat'?'selected':''}>Perawat / Analis Lab</option>
+              <option value="kasir" ${u.role==='kasir'?'selected':''}>Resepsionis / Kasir</option>
+              <option value="owner" ${u.role==='owner'?'selected':''}>Owner / Admin</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-medium text-slate-600 mb-1">No. STR</label>
+              <input id="eusr-str" value="${u.str && u.str!=='-' ? u.str : ''}" placeholder="Opsional" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+            </div>
+            <div>
+              <label class="block font-medium text-slate-600 mb-1">No. SIP</label>
+              <input id="eusr-sip" value="${u.sip && u.sip!=='-' ? u.sip : ''}" placeholder="Opsional" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+            </div>
+          </div>
+        </form>
+      `, `
+        <button onclick="closeModal()" class="px-3 py-2 text-xs font-medium bg-white border border-slate-200 rounded-lg">Batal</button>
+        <button type="submit" form="edit-user-form" class="px-4 py-2 text-xs font-semibold bg-teal-600 text-white rounded-lg">Simpan Perubahan</button>
+      `);
+    }
+
+    function submitEditUser(e, id) {
+      e.preventDefault();
+      const u = state.users.find(x => x.id === id);
+      if (!u) return;
+      const username = document.getElementById('eusr-username').value.trim().toLowerCase();
+      if (state.users.some(x => x.id !== id && (x.username || '').toLowerCase() === username)) {
+        showToast('Username "' + username + '" sudah digunakan akun lain.', 'warning');
+        return;
+      }
+      const pinVal = document.getElementById('eusr-pin').value.trim();
+      const newRole = document.getElementById('eusr-role').value;
+      if (u.role === 'owner' && newRole !== 'owner' && state.users.filter(x => x.role === 'owner' && x.active).length <= 1) {
+        showToast('Tidak dapat mengubah peran satu-satunya Owner aktif.', 'warning');
+        return;
+      }
+      u.username = username;
+      u.name = document.getElementById('eusr-name').value.trim();
+      u.role = newRole;
+      u.str = document.getElementById('eusr-str').value.trim() || '-';
+      u.sip = document.getElementById('eusr-sip').value.trim() || '-';
+      if (pinVal) u.pin = pinVal;
+      closeModal();
+      renderView();
+      renderSidebar();
+      apiPost('updateUser', { id: u.id, username: u.username, name: u.name, role: u.role, str: u.str, sip: u.sip, pin: pinVal || '' });
+      showToast(`Akun ${u.name} berhasil diperbarui.`, 'success');
+    }
+
+    function deleteUser(id) {
+      const u = state.users.find(x => x.id === id);
+      if (!u) return;
+      if (state.currentUser && state.currentUser.id === id) {
+        showToast('Tidak dapat menghapus akun yang sedang Anda gunakan.', 'warning');
+        return;
+      }
+      if (u.role === 'owner' && state.users.filter(x => x.id !== id && x.role === 'owner' && x.active).length === 0) {
+        showToast('Tidak dapat menghapus satu-satunya akun Owner aktif.', 'warning');
+        return;
+      }
+      if (!confirm(`Hapus akun staf "${u.name}" (${u.username || u.role}) secara permanen?`)) return;
+      state.users = state.users.filter(x => x.id !== id);
+      renderView();
+      apiPost('deleteUser', { userId: id });
+      showToast(`Akun ${u.name} dihapus.`, 'success');
     }
 
     function toggleUserActive(id) {
