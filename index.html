@@ -6,6 +6,8 @@
   <title>DentaCare — Aplikasi Manajemen Klinik Gigi</title>
   <meta name="theme-color" content="#0d9488" />
   <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%230d9488'/%3E%3Cg transform='translate(28,28) scale(5.66)'%3E%3Cpath fill='white' d='M7.5 2.5C5 2.5 3.5 4.4 3.5 7.2c0 2.1.8 3.8 1.5 5.6.7 1.8 1 4.1 1.4 6.2.2 1.2.9 2.5 2 2.5 1 0 1.4-1.2 1.8-2.6.4-1.4.8-2.9 1.8-2.9s1.4 1.5 1.8 2.9c.4 1.4.8 2.6 1.8 2.6 1.1 0 1.8-1.3 2-2.5.4-2.1.7-4.4 1.4-6.2.7-1.8 1.5-3.5 1.5-5.6 0-2.8-1.5-4.7-4-4.7-1.7 0-3 .9-4.5.9s-2.8-.9-4.5-.9Z'/%3E%3C/g%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -858,7 +860,7 @@
           const cnt = state.visits.filter(v => v.date === TODAY && v.status === 'dokter').length;
           if (cnt) badge = `<span class="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-sky-100 text-sky-700">${cnt}</span>`;
         } else if (item.id === 'kasir') {
-          const cnt = state.visits.filter(v => v.status === 'kasir').length;
+          const cnt = state.visits.filter(v => v.status === 'kasir' && !v.paid).length;
           if (cnt) badge = `<span class="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-700">${cnt}</span>`;
         } else if (item.id === 'stok') {
           const warn = state.inventory.filter(i => i.qty <= i.minQty || daysUntil(i.exp) <= 90).length;
@@ -920,8 +922,11 @@
       const revMed = todayInvoices.reduce((s, i) => s + i.medTotal, 0);
       const revTotal = revDental + revLab + revMed;
 
-      const lowStock = state.inventory.filter(i => i.qty <= i.minQty);
-      const nearExp = state.inventory.filter(i => daysUntil(i.exp) <= 90);
+      const lowStock = state.inventory.filter(i => Number(i.qty) <= Number(i.minQty));
+      const expiredItems = state.inventory.filter(i => i.exp && Number(i.qty) > 0 && daysUntil(i.exp) <= 0);
+      const nearEd30 = state.inventory.filter(i => i.exp && Number(i.qty) > 0 && daysUntil(i.exp) > 0 && daysUntil(i.exp) <= 30);
+      const nearEd90 = state.inventory.filter(i => i.exp && Number(i.qty) > 0 && daysUntil(i.exp) > 30 && daysUntil(i.exp) <= 90);
+      const nearExp = [...expiredItems, ...nearEd30, ...nearEd90];
 
       return `
         <div class="fade-in space-y-6">
@@ -942,7 +947,7 @@
                 <span class="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center"><i data-lucide="clock" class="w-4 h-4"></i></span>
               </div>
               <div class="text-2xl font-bold text-slate-900">${activeQueue.length}</div>
-              <div class="text-[11px] text-slate-500 mt-1">${todayVisits.filter(v => v.status === 'kasir').length} menunggu kasir</div>
+              <div class="text-[11px] text-slate-500 mt-1">${todayVisits.filter(v => v.status === 'kasir' && !v.paid).length} menunggu kasir</div>
             </div>
 
             <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
@@ -970,7 +975,7 @@
               <div class="flex items-center justify-between mb-3">
                 <div>
                   <h2 class="text-sm font-bold text-slate-900">Tren Kunjungan 7 Hari Terakhir</h2>
-                  <p class="text-xs text-slate-500">Jumlah pasien terdaftar per hari (ilustrasi operasional)</p>
+                  <p class="text-xs text-slate-500">Jumlah kunjungan pasien aktual per hari</p>
                 </div>
                 ${getTierRules().csv ? `<button onclick="exportReportCsv()" class="text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 shrink-0">
                   <i data-lucide="download" class="w-3.5 h-3.5"></i> Ekspor CSV
@@ -1034,23 +1039,55 @@
                 <h2 class="text-sm font-bold text-slate-900">Peringatan Stok & ED</h2>
                 ${getTierRules().stok ? `<button onclick="openView('stok')" class="text-xs font-semibold text-teal-600 hover:text-teal-700">Kelola →</button>` : `<span class="text-[10px] font-semibold text-slate-400">Professional</span>`}
               </div>
-              <div class="p-4 space-y-2.5">
-                ${state.inventory.filter(i => i.qty <= i.minQty || daysUntil(i.exp) <= 90).map(item => {
-                  const d = daysUntil(item.exp);
-                  const isLow = item.qty <= item.minQty;
-                  const isExp = d <= 90;
-                  return `
-                    <div class="p-3 rounded-xl border ${isExp ? 'bg-rose-50/70 border-rose-200' : 'bg-amber-50/70 border-amber-200'}">
-                      <div class="flex items-start justify-between gap-2">
-                        <div class="text-xs font-semibold text-slate-800">${item.name}</div>
-                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/80 text-slate-700 shrink-0">${item.loc}</span>
-                      </div>
-                      <div class="flex flex-wrap gap-1.5 mt-1.5 text-[11px]">
-                        ${isLow ? `<span class="text-amber-800 font-medium">Stok: ${item.qty} / min ${item.minQty} ${item.unit}</span>` : ''}
-                        ${isExp ? `<span class="text-rose-700 font-semibold">ED ${d} hari lagi (${item.exp})</span>` : ''}
-                      </div>
-                    </div>`;
-                }).join('') || `<p class="text-xs text-slate-500 text-center py-6">Semua stok aman & jauh dari kedaluwarsa.</p>`}
+              <div class="px-4 pt-3 pb-1 grid grid-cols-3 gap-1.5 text-center">
+                <button type="button" onclick="state.stockFilter='exp'; openView('stok')" class="rounded-lg px-2 py-1.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition">
+                  <div class="text-sm font-bold text-rose-700 leading-tight">${expiredItems.length}</div>
+                  <div class="text-[10px] font-medium text-rose-600">Sudah ED</div>
+                </button>
+                <button type="button" onclick="state.stockFilter='exp'; openView('stok')" class="rounded-lg px-2 py-1.5 bg-orange-50 hover:bg-orange-100 border border-orange-200 transition">
+                  <div class="text-sm font-bold text-orange-700 leading-tight">${nearEd30.length}</div>
+                  <div class="text-[10px] font-medium text-orange-600">≤ 30 hari</div>
+                </button>
+                <button type="button" onclick="state.stockFilter='exp'; openView('stok')" class="rounded-lg px-2 py-1.5 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition">
+                  <div class="text-sm font-bold text-amber-700 leading-tight">${nearEd90.length}</div>
+                  <div class="text-[10px] font-medium text-amber-600">31–90 hari</div>
+                </button>
+              </div>
+              <div class="p-4 pt-2.5 space-y-2.5 max-h-80 overflow-y-auto">
+                ${state.inventory
+                  .filter(i => Number(i.qty) <= Number(i.minQty) || (i.exp && Number(i.qty) > 0 && daysUntil(i.exp) <= 90))
+                  .sort((a, b) => {
+                    const da = (a.exp && Number(a.qty) > 0) ? daysUntil(a.exp) : 99999;
+                    const db = (b.exp && Number(b.qty) > 0) ? daysUntil(b.exp) : 99999;
+                    return da - db;
+                  })
+                  .map(item => {
+                    const hasExp = Boolean(item.exp && Number(item.qty) > 0);
+                    const d = hasExp ? daysUntil(item.exp) : 99999;
+                    const isLow = Number(item.qty) <= Number(item.minQty);
+                    const isExpired = hasExp && d <= 0;
+                    const isCrit30 = hasExp && d > 0 && d <= 30;
+                    const isWarn90 = hasExp && d > 30 && d <= 90;
+                    const boxCls = isExpired
+                      ? 'bg-rose-100/80 border-rose-300'
+                      : (isCrit30 ? 'bg-rose-50/80 border-rose-200' : 'bg-amber-50/70 border-amber-200');
+                    const edLabel = isExpired
+                      ? `<span class="text-rose-800 font-bold">SUDAH ED (${item.exp})</span>`
+                      : (isCrit30
+                        ? `<span class="text-rose-700 font-semibold">ED ${d} hari lagi (${item.exp})</span>`
+                        : (isWarn90 ? `<span class="text-amber-700 font-semibold">ED ${d} hari lagi (${item.exp})</span>` : ''));
+                    return `
+                      <button type="button" onclick="state.stockFilter='${hasExp && d <= 90 ? 'exp' : 'low'}'; openView('stok')" class="w-full text-left p-3 rounded-xl border ${boxCls} hover:brightness-95 transition">
+                        <div class="flex items-start justify-between gap-2">
+                          <div class="text-xs font-semibold text-slate-800">${item.name}${item.batch ? ` <span class="text-[10px] font-mono text-slate-500">(${item.batch})</span>` : ''}</div>
+                          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/80 text-slate-700 shrink-0">${item.loc || '-'}</span>
+                        </div>
+                        <div class="flex flex-wrap gap-x-2.5 gap-y-1 mt-1.5 text-[11px]">
+                          ${isLow ? `<span class="text-amber-800 font-medium">Stok: ${item.qty} / min ${item.minQty} ${item.unit}</span>` : `<span class="text-slate-600">Sisa: ${item.qty} ${item.unit}</span>`}
+                          ${edLabel}
+                        </div>
+                      </button>`;
+                  }).join('') || `<p class="text-xs text-slate-500 text-center py-6">Semua stok aman & jauh dari kedaluwarsa.</p>`}
               </div>
             </div>
           </div>
@@ -1058,16 +1095,29 @@
     }
 
     function initDashboardCharts() {
-      const todayVisitsCount = state.visits.filter(v => v.date === TODAY).length;
+      const monthsId = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+      const baseDate = new Date(TODAY + 'T00:00:00');
+      const trendLabels = [];
+      const trendCounts = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(baseDate);
+        d.setDate(baseDate.getDate() - i);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        const iso = `${y}-${m}-${day}`;
+        trendLabels.push(i === 0 ? 'Hari Ini' : `${d.getDate()} ${monthsId[d.getMonth()]}`);
+        trendCounts.push(state.visits.filter(v => v.date === iso).length);
+      }
       const vCtx = document.getElementById('visitChart');
       if (vCtx) {
         visitChartInstance = new Chart(vCtx, {
           type: 'bar',
           data: {
-            labels: ['22 Des', '23 Des', '24 Des', '25 Des', '26 Des', '27 Des', 'Hari Ini'],
+            labels: trendLabels,
             datasets: [{
               label: 'Kunjungan Pasien',
-              data: [6, 9, 7, 5, 11, 8, todayVisitsCount],
+              data: trendCounts,
               backgroundColor: ['#99f6e4','#99f6e4','#99f6e4','#99f6e4','#99f6e4','#99f6e4','#0d9488'],
               borderRadius: 8,
               borderSkipped: false,
@@ -1666,15 +1716,25 @@
                       const val = existing ? existing.value : '';
                       const flag = existing ? existing.flag : '';
                       const flagCls = flag === 'Tinggi' ? 'bg-rose-100 text-rose-700' : (flag === 'Rendah' ? 'bg-amber-100 text-amber-700' : (flag === 'Normal' ? 'bg-emerald-100 text-emerald-700' : 'hidden'));
+                      const rst = getLabReagentStatus(l);
+                      const isBlocked = !existing && rst.tracked && !rst.ok;
+                      const stockBadge = rst.tracked
+                        ? (rst.ok
+                          ? `<span class="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 shrink-0">Stok: ${rst.qty}${rst.unit ? ' ' + rst.unit : ''}</span>`
+                          : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 shrink-0">${rst.qty > 0 ? `Kurang (${rst.qty}/${rst.needed})` : 'Stok Habis'}</span>`)
+                        : `<span class="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 shrink-0">Non-stok</span>`;
                       return `
-                        <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1.5">
+                        <div class="p-3 rounded-xl border ${isBlocked ? 'border-rose-200 bg-rose-50/40' : 'border-slate-200 bg-slate-50/50'} space-y-1.5">
                           <div class="flex items-center justify-between gap-2">
-                            <span class="text-xs font-semibold text-slate-800">${l.name}</span>
-                            <span class="text-[10px] font-medium text-teal-700">${rp(l.price)}</span>
+                            <span class="text-xs font-semibold ${isBlocked ? 'text-slate-500' : 'text-slate-800'}">${l.name}</span>
+                            <span class="text-[10px] font-medium text-teal-700 shrink-0">${rp(l.price)}</span>
                           </div>
-                          <div class="text-[10px] text-slate-500">Rujukan: ${l.min}–${l.max} ${l.unit}</div>
+                          <div class="flex items-center justify-between gap-2">
+                            <span class="text-[10px] text-slate-500">Rujukan: ${l.min}–${l.max} ${l.unit}</span>
+                            ${stockBadge}
+                          </div>
                           <div class="flex items-center gap-2">
-                            <input id="lab-val-${l.id}" type="number" step="0.1" value="${val}" oninput="updateLabFlag('${l.id}')" placeholder="Kosongkan jika tidak dicek" class="flex-1 min-w-0 text-xs bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-teal-500 outline-none" />
+                            <input id="lab-val-${l.id}" type="number" step="0.1" value="${val}" oninput="updateLabFlag('${l.id}')" ${isBlocked ? 'disabled' : ''} placeholder="${isBlocked ? 'Reagen habis — restok dulu' : 'Kosongkan jika tidak dicek'}" class="flex-1 min-w-0 text-xs ${isBlocked ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-white'} border border-slate-200 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-teal-500 outline-none" />
                             <span id="lab-flag-${l.id}" class="text-[10px] font-bold px-2 py-1 rounded-full shrink-0 ${flagCls}">${flag}</span>
                           </div>
                         </div>`;
@@ -1733,14 +1793,27 @@
       if (sys || dia) visit.vitals = { sys, dia, pulse, temp };
 
       const labs = [];
+      const blockedLabs = [];
       if (getTierRules().lab) LAB_MASTER.forEach(l => {
-        const raw = document.getElementById(`lab-val-${l.id}`)?.value;
+        const el = document.getElementById(`lab-val-${l.id}`);
+        const raw = el?.value;
         if (raw !== '' && raw !== undefined) {
+          if (!prevLabIds.has(l.id)) {
+            const rst = getLabReagentStatus(l);
+            if (rst.tracked && !rst.ok) {
+              blockedLabs.push(`${l.name} (sisa ${rst.qty}, butuh ${rst.needed})`);
+              return;
+            }
+          }
           const val = Number(raw);
           const flag = val > l.max ? 'Tinggi' : (val < l.min ? 'Rendah' : 'Normal');
           labs.push({ labId: l.id, value: val, flag });
         }
       });
+      if (blockedLabs.length > 0) {
+        showToast(`Tidak bisa disimpan — stok reagen kurang/habis: ${blockedLabs.join(', ')}. Silakan restok terlebih dahulu.`, 'error');
+        return;
+      }
       visit.labResults = labs;
       // Hitung pemotongan reagen lab hanya untuk parameter lab yang baru ditambahkan
       const labDeds = [];
@@ -1749,11 +1822,11 @@
         (visit.labResults || []).forEach(r => {
           if (prevLabIds.has(r.labId)) return;
           const lm = getLab(r.labId);
-          if (lm && lm.invId) {
+          if (lm) {
             const qUse = Number(lm.qtyUse) || 1;
-            const inv = state.inventory.find(i => i.id === lm.invId);
-            if (inv && inv.qty > 0) { inv.qty = Math.max(0, inv.qty - qUse); labDedCount += qUse; }
-            labDeds.push({ invId: lm.invId, qty: qUse, reason: 'Lab ' + visit.id });
+            const targetInvId = lm.invId || resolveInvIdByName(lm.name);
+            labDedCount += deductLocalFefo(targetInvId, qUse, lm.name);
+            labDeds.push({ invId: targetInvId, name: lm.name, qty: qUse, reason: 'Lab ' + visit.id });
           }
         });
       }
@@ -1870,6 +1943,7 @@
                     ${p.allergy !== 'Tidak ada' ? `<span class="px-2 py-1 rounded-full bg-rose-100 text-rose-700 font-semibold">⚠ Alergi: ${p.allergy}</span>` : ''}
                     ${visit.vitals ? `<span class="px-2 py-1 rounded-full font-semibold ${visit.vitals.sys>=140||visit.vitals.dia>=90?'bg-rose-100 text-rose-700':'bg-emerald-50 text-emerald-700'}">TD: ${visit.vitals.sys}/${visit.vitals.dia} mmHg</span>` : `<span class="px-2 py-1 rounded-full bg-slate-100 text-slate-500">Belum cek tensi</span>`}
                     ${visit.labResults.map(r => `<span class="px-2 py-1 rounded-full font-semibold ${r.flag==='Tinggi'?'bg-rose-100 text-rose-700':(r.flag==='Rendah'?'bg-amber-100 text-amber-700':'bg-emerald-50 text-emerald-700')}">${getLab(r.labId)?.name}: ${r.value} (${r.flag})</span>`).join('')}
+                    ${(getTierRules().lab && state.rbac[state.currentRole]?.pemeriksaan) ? `<button type="button" onclick="jumpToExam('${visit.id}')" class="px-2.5 py-1 rounded-full font-semibold bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 inline-flex items-center gap-1 transition"><i data-lucide="flask-conical" class="w-3 h-3"></i> + Tambah Lab</button>` : ''}
                   </div>
                 </div>
               </div>
@@ -2229,8 +2303,7 @@
           const srv = SERVICE_MASTER.find(s => s.id === t.id);
           if (srv?.uses?.length) {
             srv.uses.forEach(u => {
-              const inv = state.inventory.find(i => i.id === u.invId);
-              if (inv && inv.qty > 0) { inv.qty = Math.max(0, inv.qty - u.qty); deducted += u.qty; }
+              deducted += deductLocalFefo(u.invId, u.qty);
               deds.push({ invId: u.invId, qty: u.qty, reason: 'Tindakan ' + v.id });
             });
           }
@@ -2239,22 +2312,21 @@
           if (m.isRacikan && Array.isArray(m.components)) {
             m.components.forEach(c => {
               const med = MEDICINE_MASTER.find(x => x.id === c.id);
-              const invId = (med && med.invId) || c.invId;
-              if (invId) {
-                const cq = Number(c.qty) || 0;
-                const inv = state.inventory.find(i => i.id === invId);
-                if (inv && inv.qty > 0 && cq > 0) { inv.qty = Math.max(0, inv.qty - cq); deducted += cq; }
-                if (cq > 0) deds.push({ invId, qty: cq, reason: 'Racikan ' + v.id });
+              const cName = (med && med.name) || c.name;
+              const invId = (med && med.invId) || c.invId || resolveInvIdByName(cName);
+              const cq = Number(c.qty) || 0;
+              if (cq > 0) {
+                deducted += deductLocalFefo(invId, cq, cName);
+                deds.push({ invId, name: cName, qty: cq, reason: 'Racikan ' + v.id });
               }
             });
           } else {
             const med = MEDICINE_MASTER.find(x => x.id === m.id);
-            if (med && med.invId) {
-              const mq = Number(m.stockQty) || (Number(m.qty) || 1);
-              const inv = state.inventory.find(i => i.id === med.invId);
-              if (inv && inv.qty > 0) { inv.qty = Math.max(0, inv.qty - mq); deducted += mq; }
-              deds.push({ invId: med.invId, qty: mq, reason: 'Obat ' + v.id });
-            }
+            const mName = (med && med.name) || m.name;
+            const invId = (med && med.invId) || resolveInvIdByName(mName);
+            const mq = Number(m.stockQty) || (Number(m.qty) || 1);
+            deducted += deductLocalFefo(invId, mq, mName);
+            deds.push({ invId, name: mName, qty: mq, reason: 'Obat ' + v.id });
           }
         });
       }
@@ -2509,7 +2581,7 @@
       const q = state.stockSearch.trim().toLowerCase();
       const filtered = state.inventory.filter(i => {
         if (state.stockFilter === 'low' && i.qty > i.minQty) return false;
-        if (state.stockFilter === 'exp' && daysUntil(i.exp) > 90) return false;
+        if (state.stockFilter === 'exp' && (!i.exp || Number(i.qty) <= 0 || daysUntil(i.exp) > 90)) return false;
         if (q) return i.name.toLowerCase().includes(q) || i.batch.toLowerCase().includes(q) || i.loc.toLowerCase().includes(q);
         return true;
       }).sort((a, b) => a.exp.localeCompare(b.exp));
@@ -2582,6 +2654,7 @@
                         <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
                           <button onclick="adjustStock('${item.id}', -1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">-</button>
                           <button onclick="adjustStock('${item.id}', 5)" class="px-2 h-7 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 font-semibold">+5</button>
+                          <button onclick="openRestockModal('${item.id}')" class="px-2.5 h-7 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-semibold">Restok</button>
                         </td>
                       </tr>`;
                   }).join('')}
@@ -2590,6 +2663,91 @@
             </div>
           </div>
         </div>`;
+    }
+
+    function resolveInvIdByName(name) {
+      const target = String(name || '').trim().toLowerCase();
+      if (!target) return '';
+      const found = state.inventory.find(i => String(i.name || '').trim().toLowerCase() === target);
+      return found ? found.id : '';
+    }
+
+    function getLabReagentStatus(lab) {
+      if (!lab) return { tracked: false, qty: 0, needed: 1, ok: true, unit: '', invId: '' };
+      const needed = Number(lab.qtyUse) || 1;
+      const targetInvId = lab.invId || resolveInvIdByName(lab.name);
+      const ref = targetInvId ? state.inventory.find(i => i.id === targetInvId) : null;
+      const targetName = ref
+        ? String(ref.name || '').trim().toLowerCase()
+        : String(lab.name || '').trim().toLowerCase();
+      if (!targetName) return { tracked: false, qty: 0, needed, ok: true, unit: '', invId: '' };
+      const matchingBatches = state.inventory.filter(i => String(i.name || '').trim().toLowerCase() === targetName);
+      if (!matchingBatches.length) return { tracked: false, qty: 0, needed, ok: true, unit: '', invId: '' };
+      const totalQty = matchingBatches.reduce((sum, b) => sum + Math.max(0, Number(b.qty) || 0), 0);
+      const unit = matchingBatches[0].unit || '';
+      return { tracked: true, qty: totalQty, needed, ok: totalQty >= needed, unit, invId: targetInvId };
+    }
+
+    function deductLocalFefo(invId, qty, fallbackName) {
+      let remaining = Math.abs(Number(qty) || 0);
+      if (remaining <= 0) return 0;
+      const ref = invId ? state.inventory.find(i => i.id === invId) : null;
+      const targetName = ref
+        ? String(ref.name || '').trim().toLowerCase()
+        : String(fallbackName || '').trim().toLowerCase();
+      if (!targetName) return 0;
+      const batches = state.inventory
+        .filter(i => String(i.name || '').trim().toLowerCase() === targetName && Number(i.qty) > 0)
+        .sort((a, b) => String(a.exp || '9999-12-31').localeCompare(String(b.exp || '9999-12-31')));
+      let total = 0;
+      for (const b of batches) {
+        if (remaining <= 0) break;
+        const take = Math.min(Number(b.qty), remaining);
+        b.qty = Math.max(0, Number(b.qty) - take);
+        remaining -= take;
+        total += take;
+      }
+      return total;
+    }
+
+    function openRestockModal(id) {
+      const item = state.inventory.find(i => i.id === id);
+      if (!item) return;
+      openModal('Restok Batch: ' + item.name, `
+        <form id="restock-form" onsubmit="submitRestock(event, '${item.id}')" class="space-y-3 text-xs">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-0.5">
+            <div class="font-semibold text-slate-900">${item.name}</div>
+            <div class="text-slate-500">ID: <span class="font-mono">${item.id}</span> · Batch: ${item.batch || '-'} · ED: ${item.exp || '-'} · Sisa: <strong>${item.qty} ${item.unit}</strong></div>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-600 mb-1">Jumlah Masuk (+ ${item.unit}) *</label>
+            <input id="rst-qty" type="number" step="any" min="1" value="10" required class="w-full border border-slate-200 rounded-lg px-3 py-2 font-semibold" />
+          </div>
+          <div>
+            <label class="block font-medium text-slate-600 mb-1">Catatan / Sumber</label>
+            <input id="rst-reason" value="Restok Supplier" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+          </div>
+          <p class="text-[11px] text-slate-500">ID stok tetap sama sehingga tautan otomatis dari Master Obat / Lab / Tindakan tidak berubah. Jika tanggal ED berbeda, gunakan tombol <strong>+ Tambah Bahan</strong> dengan nama yang sama persis agar FEFO berjalan otomatis.</p>
+        </form>
+      `, `
+        <button onclick="closeModal()" class="px-3 py-2 text-xs font-medium bg-white border border-slate-200 rounded-lg">Batal</button>
+        <button type="submit" form="restock-form" class="px-4 py-2 text-xs font-semibold bg-teal-600 text-white rounded-lg">Simpan Restok</button>
+      `);
+    }
+
+    function submitRestock(e, id) {
+      e.preventDefault();
+      const item = state.inventory.find(i => i.id === id);
+      if (!item) return;
+      const qty = Math.abs(Number(document.getElementById('rst-qty').value) || 0);
+      if (qty <= 0) return;
+      const reason = document.getElementById('rst-reason').value.trim() || 'Restok Supplier';
+      item.qty = Number(item.qty) + qty;
+      closeModal();
+      renderSidebar();
+      renderView();
+      apiPost('adjustStock', { invId: id, delta: qty, reason, actor: (state.currentUser ? state.currentUser.name : ROLE_META[state.currentRole].name) });
+      showToast(`Restok +${qty} ${item.unit} untuk ${item.name} berhasil disimpan (total ${item.qty}).`, 'success');
     }
 
     function adjustStock(id, delta) {
