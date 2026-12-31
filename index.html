@@ -253,14 +253,23 @@
       showToast('Koneksi offline — data disimpan sementara (' + q.length + ' antrean sinkronisasi).', 'warning');
     }
 
+    function getLocalCutoffDate_(daysAgo) {
+      const d = new Date();
+      d.setDate(d.getDate() - Number(daysAgo || 90));
+      return d.toISOString().slice(0, 10);
+    }
+
     function saveLocalSnapshot() {
       try {
+        const cutoff = getLocalCutoffDate_(90);
+        const recentVisits = (state.visits || []).filter(v => !v.paid || !v.date || v.date >= cutoff);
+        const recentInvoices = (state.invoices || []).filter(inv => !inv.date || inv.date >= cutoff);
         localStorage.setItem(OFFLINE_SNAPSHOT_KEY, JSON.stringify({
           clinic: state.clinic,
           patients: state.patients,
-          visits: state.visits,
+          visits: recentVisits,
           inventory: state.inventory,
-          invoices: state.invoices,
+          invoices: recentInvoices,
           services: SERVICE_MASTER,
           labs: LAB_MASTER,
           medicines: MEDICINE_MASTER,
@@ -391,11 +400,37 @@
       }
     }
 
+    async function loadFullHistoryFromServer() {
+      const url = getApiUrl();
+      if (!url) {
+        showToast('Seluruh data demo sudah ditampilkan.', 'info');
+        return;
+      }
+      showToast('Memuat seluruh riwayat dari server...', 'info');
+      const data = await apiPost('loadFullHistory');
+      if (!data || !data.ok) {
+        showToast((data && data.error) || 'Gagal memuat riwayat lama.', 'error');
+        return;
+      }
+      if (Array.isArray(data.visits)) state.visits = data.visits;
+      if (Array.isArray(data.invoices)) state.invoices = data.invoices;
+      state.historyDays = 0;
+      state.hasMoreHistory = false;
+      state.omittedVisits = 0;
+      state.omittedInvoices = 0;
+      renderView();
+      showToast(`Seluruh riwayat dimuat (${state.visits.length} kunjungan, ${state.invoices.length} transaksi).`, 'success');
+    }
+
     async function syncFromServer() {
       const url = getApiUrl();
       if (!url) return false;
-      const data = await apiPost('bootstrap');
+      const data = await apiPost('bootstrap', { days: 90 });
       if (!data || !data.ok) return false;
+      state.historyDays = Number(data.historyDays || 0);
+      state.hasMoreHistory = Boolean(data.hasMoreHistory);
+      state.omittedVisits = Number(data.omittedVisits || 0);
+      state.omittedInvoices = Number(data.omittedInvoices || 0);
       if (Array.isArray(data.users) && data.users.length) state.users = data.users;
       if (data.rbac && Object.keys(data.rbac).length) state.rbac = data.rbac;
       if (Array.isArray(data.patients)) state.patients = data.patients;
@@ -422,7 +457,7 @@
         state.clinic = { ...state.clinic, ...data.clinic };
         try {
         const qp = new URLSearchParams(window.location.search).get('tier');
-        if (qp && ['basic', 'professional', 'enterprise'].includes(qp.toLowerCase()) && !getApiUrl()) {
+        if (qp && ['basic', 'professional'].includes(qp.toLowerCase()) && !getApiUrl()) {
           state.clinic.licenseTier = qp.toLowerCase();
         }
       } catch (e) {}
@@ -508,19 +543,18 @@
     const ROLE_META = {
       owner:   { name: 'drg. Rahma Putri', roleLabel: 'Owner / Admin', initials: 'RP' },
       kasir:   { name: 'Siti Aminah', roleLabel: 'Resepsionis / Kasir', initials: 'SA' },
-      perawat: { name: 'Ns. Budi Santoso', roleLabel: 'Perawat / Analis Lab', initials: 'BS' },
+      perawat: { name: 'Ns. Budi Santoso', roleLabel: 'Perawat Gigi / TGM & Lab', initials: 'BS' },
       dokter:  { name: 'drg. Hendra Wijaya', roleLabel: 'Dokter Gigi', initials: 'HW' },
     };
 
 
     // =========================================================================
-    // KONTROL PAKET LISENSI (1 Codebase: basic | professional | enterprise)
+    // KONTROL PAKET LISENSI (1 Codebase: basic | professional)
     // Ubah kolom `license_tier` di tab Settings Google Sheets untuk upgrade.
     // =========================================================================
     const TIER_RULES = {
-      basic:        { label: 'BASIC', maxUsers: 3, stok: false, master: false, lab: false, odontogram: false, csv: false, offlineSync: false },
-      professional: { label: 'PROFESSIONAL', maxUsers: 999, stok: true, master: true, lab: true, odontogram: true, csv: true, offlineSync: true },
-      enterprise:   { label: 'ENTERPRISE', maxUsers: 999, stok: true, master: true, lab: true, odontogram: true, csv: true, offlineSync: true },
+      basic:        { label: 'BASIC', maxUsers: 3, stok: false, master: false, lab: false, odontogram: false, csv: false, offlineSync: false, reminderWa: false, komisi: false },
+      professional: { label: 'PROFESSIONAL', maxUsers: 999, stok: true, master: true, lab: true, odontogram: true, csv: true, offlineSync: true, reminderWa: true, komisi: true },
     };
 
     function getTierRules() {
@@ -562,8 +596,8 @@
     }
 
     let LAB_MASTER = [
-      { id: 'LAB01', name: 'Gula Darah Sewaktu (GDS)', unit: 'mg/dL', min: 70, max: 140, price: 30000, invId: '', qtyUse: 1 },
-      { id: 'LAB02', name: 'Asam Urat', unit: 'mg/dL', min: 3.5, max: 7.2, price: 35000, invId: '', qtyUse: 1 },
+      { id: 'LAB01', name: 'Gula Darah Sewaktu (GDS)', unit: 'mg/dL', min: 70, max: 140, price: 30000, invId: 'INV07', qtyUse: 1 },
+      { id: 'LAB02', name: 'Asam Urat', unit: 'mg/dL', min: 3.5, max: 7.2, price: 35000, invId: 'INV08', qtyUse: 1 },
       { id: 'LAB03', name: 'Kolesterol Total', unit: 'mg/dL', min: 0, max: 200, price: 45000, invId: '', qtyUse: 1 },
       { id: 'LAB04', name: 'Hemoglobin (Hb)', unit: 'g/dL', min: 12.0, max: 16.5, price: 25000, invId: '', qtyUse: 1 },
     ];
@@ -579,6 +613,11 @@
         licenseTier: 'professional',
         licensePlan: 'Beli Putus (Seumur Hidup)',
         licenseExpiry: 'Seumur Hidup',
+        licenseMode: 'trial',
+        trialStartedAt: '',
+        trialDaysLeft: 14,
+        trialExpired: false,
+        needsActivation: false,
       },
       activeView: 'dashboard',
       currentRole: 'owner',
@@ -591,9 +630,20 @@
       selectedVisitForDental: null,
       selectedVisitForCashier: null,
       cashierTab: 'siap_bayar',
+      commissionPct: (() => { try { const v = Number(localStorage.getItem('dentacare_comm_pct')); return (!isNaN(v) && v >= 0 && v <= 100 && localStorage.getItem('dentacare_comm_pct') !== null) ? v : 40; } catch (e) { return 40; } })(),
+      commissionPeriod: 'bulan',
+      commissionPctTgm: (() => { try { const v = Number(localStorage.getItem('dentacare_comm_pct_tgm')); return (!isNaN(v) && v >= 0 && v <= 100 && localStorage.getItem('dentacare_comm_pct_tgm') !== null) ? v : 25; } catch (e) { return 25; } })(),
+      commissionDoctor: 'all',
       selectedToothStatus: 'karies',
       stockFilter: 'all',
       stockSearch: '',
+      showEmptyBatches: false,
+      historyDays: 90,
+      hasMoreHistory: false,
+      omittedVisits: 0,
+      omittedInvoices: 0,
+      stockCat: 'all',
+      stockView: 'table',
       masterTab: 'service',
       shiftOpen: true,
       shiftOpenedAt: '08:00',
@@ -606,7 +656,7 @@
       rbac: {
         owner:   { dashboard: true, pendaftaran: true, pemeriksaan: true, tindakan: true, kasir: true, stok: true, master: true, akun: true },
         kasir:   { dashboard: true, pendaftaran: true, pemeriksaan: false, tindakan: false, kasir: true, stok: false, master: false, akun: false },
-        perawat: { dashboard: true, pendaftaran: true, pemeriksaan: true, tindakan: false, kasir: false, stok: true, master: false, akun: false },
+        perawat: { dashboard: true, pendaftaran: true, pemeriksaan: true, tindakan: true, kasir: false, stok: true, master: false, akun: false },
         dokter:  { dashboard: true, pendaftaran: false, pemeriksaan: true, tindakan: true, kasir: false, stok: false, master: false, akun: false },
       },
 
@@ -721,6 +771,10 @@
     const getPatient = (id) => state.patients.find(p => p.id === id) || { name: '-', rm: '-', phone: '-', allergy: '-' };
     const getLab = (id) => LAB_MASTER.find(l => l.id === id);
 
+    function escHtml(v) {
+      return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
     function daysUntil(dateStr) {
       const a = new Date(TODAY + 'T00:00:00');
       const b = new Date(dateStr + 'T00:00:00');
@@ -744,10 +798,11 @@
     function calcVisitTotals(v) {
       const dentalTotal = (v.treatments || []).reduce((s, t) => s + (Number(t.price) || 0), 0);
       const labTotal = (v.labResults || []).reduce((s, r) => {
+        if (r.external) return s;
         const lm = getLab(r.labId);
         return s + (lm ? (Number(lm.price) || 0) : 0);
       }, 0);
-      const medTotal = (v.medicines || []).reduce((s, m) => s + ((Number(m.price) || 0) * (Number(m.qty) || 1)), 0);
+      const medTotal = (v.medicines || []).reduce((s, m) => m.external ? s : (s + ((Number(m.price) || 0) * (Number(m.qty) || 1))), 0);
       return { dentalTotal, labTotal, medTotal, grandTotal: dentalTotal + labTotal + medTotal };
     }
 
@@ -833,7 +888,7 @@
     function openView(viewId) {
       const tr = getTierRules();
       if ((viewId === 'stok' && !tr.stok) || (viewId === 'master' && !tr.master)) {
-        showToast('Modul ini tersedia pada paket Professional & Enterprise.', 'warning');
+        showToast('Modul ini tersedia pada paket Professional.', 'warning');
         return;
       }
       if (!state.rbac[state.currentRole][viewId]) {
@@ -897,6 +952,11 @@
       if (visitChartInstance) { visitChartInstance.destroy(); visitChartInstance = null; }
       if (revChartInstance) { revChartInstance.destroy(); revChartInstance = null; }
 
+      if (state.clinic.needsActivation) {
+        container.innerHTML = renderActivationGate();
+        return;
+      }
+
       switch (state.activeView) {
         case 'dashboard': container.innerHTML = renderDashboard(); initDashboardCharts(); break;
         case 'pendaftaran': container.innerHTML = renderPendaftaran(); updateOldPatientMatches(); break;
@@ -906,6 +966,14 @@
         case 'stok': container.innerHTML = renderStok(); break;
         case 'master': container.innerHTML = renderMaster(); break;
         case 'akun': container.innerHTML = renderAkun(); break;
+      }
+      if (state.clinic.licenseMode === 'trial' && !state.clinic.needsActivation) {
+        const days = Number(state.clinic.trialDaysLeft ?? 14);
+        const banner = `<div class="mb-4 px-4 py-2.5 rounded-xl border ${days <= 3 ? 'bg-rose-50 border-rose-200 text-rose-900' : 'bg-amber-50 border-amber-200 text-amber-900'} flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span><strong>Masa Uji Coba Gratis:</strong> sisa <b>${days} hari</b> (akses penuh seluruh fitur). Setelah 14 hari, masukkan kode paket <b>Basic</b> atau <b>Professional</b>.</span>
+          <button onclick="openActivationModal()" class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-semibold whitespace-nowrap">Masukkan Kode Paket</button>
+        </div>`;
+        container.innerHTML = banner + container.innerHTML;
       }
       if (window.lucide) lucide.createIcons();
     }
@@ -1587,6 +1655,17 @@
       showToast(`${addedCount} data pasien lama berhasil diimpor!`, 'success');
     }
 
+    function buildReminderWaUrl(patient, visit) {
+      const phone = formatWaNumber(patient?.phone || '');
+      const name = patient?.name || 'Bapak/Ibu';
+      const clinic = state.clinic?.name || 'Klinik Gigi';
+      const dateStr = visit?.date || TODAY;
+      const trs = (visit?.treatments || []).map(t => t.name).filter(Boolean);
+      const trText = trs.length ? ` untuk kontrol pasca tindakan ${trs.join(', ')}` : ' untuk pemeriksaan/kontrol rutin';
+      const msg = `Halo ${name}, kami dari ${clinic}. Mengingatkan jadwal kunjungan kontrol gigi Anda${trText} (kunjungan terakhir: ${dateStr}). Silakan balas pesan ini untuk konfirmasi jadwal kedatangan. Terima kasih.`;
+      return `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
+    }
+
     function showPatientHistory(patientId) {
       const p = getPatient(patientId);
       const list = state.visits.filter(v => v.patientId === patientId);
@@ -1602,11 +1681,18 @@
                 <span class="font-bold text-slate-800">${v.date} · ${v.time}</span>
                 ${statusBadge(v.status)}
               </div>
-              <div><span class="text-slate-500">Keluhan:</span> ${v.complaint}</div>
+              <div><span class="text-slate-500">Keluhan:</span> ${escHtml(v.complaint)}</div>
               ${v.vitals ? `<div><span class="text-slate-500">TTV:</span> TD ${v.vitals.sys}/${v.vitals.dia} mmHg · Nadi ${v.vitals.pulse}x/m · Suhu ${v.vitals.temp}°C</div>` : ''}
               ${v.labResults.length ? `<div><span class="text-slate-500">Lab:</span> ${v.labResults.map(r => `${getLab(r.labId)?.name}: <strong>${r.value}</strong> (${r.flag})`).join(', ')}</div>` : ''}
               ${v.treatments.length ? `<div><span class="text-slate-500">Tindakan:</span> ${v.treatments.map(t => `${t.name} [${t.tooth}]`).join(', ')}</div>` : ''}
-              ${v.doctorNote ? `<div class="text-slate-600 italic">"${v.doctorNote}"</div>` : ''}
+              ${v.doctorNote ? `<div class="text-slate-600 italic">"${escHtml(v.doctorNote)}"</div>` : ''}
+              <div class="pt-1.5 flex items-center justify-end gap-2">
+                ${getTierRules().reminderWa
+                  ? (p.phone
+                    ? `<a href="${buildReminderWaUrl(p, v)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold transition"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i> Kirim Reminder Kontrol WA</a>`
+                    : `<span class="text-[10px] text-slate-400">No. WhatsApp belum diisi</span>`)
+                  : `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 text-slate-400 text-[10px] font-semibold"><i data-lucide="lock" class="w-3 h-3"></i> Reminder WA (Pro)</span>`}
+              </div>
             </div>
           `).join('')}
         </div>
@@ -1701,7 +1787,7 @@
                     <div class="w-9 h-9 rounded-lg bg-slate-200 text-slate-500 flex items-center justify-center shrink-0"><i data-lucide="lock" class="w-4 h-4"></i></div>
                     <div>
                       <div class="font-semibold text-slate-800">Modul Lab Kimia Darah Terkunci (Paket Basic)</div>
-                      <div class="text-[11px] text-slate-500">Upgrade ke paket <strong>Professional</strong> atau <strong>Enterprise</strong> untuk mencatat GDS, Asam Urat, Kolesterol &amp; cetak hasil lab.</div>
+                      <div class="text-[11px] text-slate-500">Upgrade ke paket <strong>Professional</strong> untuk mencatat GDS, Asam Urat, Kolesterol &amp; cetak hasil lab.</div>
                     </div>
                   </div>
                 ` : `
@@ -1717,26 +1803,31 @@
                       const flag = existing ? existing.flag : '';
                       const flagCls = flag === 'Tinggi' ? 'bg-rose-100 text-rose-700' : (flag === 'Rendah' ? 'bg-amber-100 text-amber-700' : (flag === 'Normal' ? 'bg-emerald-100 text-emerald-700' : 'hidden'));
                       const rst = getLabReagentStatus(l);
-                      const isBlocked = !existing && rst.tracked && !rst.ok;
+                      const isExt = Boolean(existing && existing.external);
+                      const isBlocked = !existing && (!rst.tracked || !rst.ok);
                       const stockBadge = rst.tracked
                         ? (rst.ok
                           ? `<span class="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 shrink-0">Stok: ${rst.qty}${rst.unit ? ' ' + rst.unit : ''}</span>`
                           : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 shrink-0">${rst.qty > 0 ? `Kurang (${rst.qty}/${rst.needed})` : 'Stok Habis'}</span>`)
-                        : `<span class="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 shrink-0">Non-stok</span>`;
+                        : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 shrink-0">Non-stok (Terkunci)</span>`;
                       return `
-                        <div class="p-3 rounded-xl border ${isBlocked ? 'border-rose-200 bg-rose-50/40' : 'border-slate-200 bg-slate-50/50'} space-y-1.5">
+                        <div id="lab-card-${l.id}" class="p-3 rounded-xl border ${isExt ? 'border-sky-200 bg-sky-50/40' : (isBlocked ? 'border-rose-200 bg-rose-50/40' : 'border-slate-200 bg-slate-50/50')} space-y-1.5">
                           <div class="flex items-center justify-between gap-2">
-                            <span class="text-xs font-semibold ${isBlocked ? 'text-slate-500' : 'text-slate-800'}">${l.name}</span>
-                            <span class="text-[10px] font-medium text-teal-700 shrink-0">${rp(l.price)}</span>
+                            <span class="text-xs font-semibold ${isBlocked && !isExt ? 'text-slate-500' : 'text-slate-800'}">${l.name}</span>
+                            <span class="text-[10px] font-medium text-teal-700 shrink-0">${isExt ? 'Rp0 (Lab Luar)' : rp(l.price)}</span>
                           </div>
                           <div class="flex items-center justify-between gap-2">
                             <span class="text-[10px] text-slate-500">Rujukan: ${l.min}–${l.max} ${l.unit}</span>
                             ${stockBadge}
                           </div>
                           <div class="flex items-center gap-2">
-                            <input id="lab-val-${l.id}" type="number" step="0.1" value="${val}" oninput="updateLabFlag('${l.id}')" ${isBlocked ? 'disabled' : ''} placeholder="${isBlocked ? 'Reagen habis — restok dulu' : 'Kosongkan jika tidak dicek'}" class="flex-1 min-w-0 text-xs ${isBlocked ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-white'} border border-slate-200 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-teal-500 outline-none" />
+                            <input id="lab-val-${l.id}" type="number" step="0.1" value="${val}" oninput="updateLabFlag('${l.id}')" ${(isBlocked && !isExt) ? 'disabled' : ''} placeholder="${isBlocked && !isExt ? 'Terkunci — centang Rujukan Luar jika dari luar' : 'Kosongkan jika tidak dicek'}" class="flex-1 min-w-0 text-xs ${(isBlocked && !isExt) ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-white'} border border-slate-200 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-teal-500 outline-none" />
                             <span id="lab-flag-${l.id}" class="text-[10px] font-bold px-2 py-1 rounded-full shrink-0 ${flagCls}">${flag}</span>
                           </div>
+                          <label class="inline-flex items-center gap-1.5 text-[10px] font-medium text-sky-700 cursor-pointer select-none pt-0.5">
+                            <input id="lab-ext-${l.id}" type="checkbox" ${isExt ? 'checked' : ''} onchange="toggleLabExternal('${l.id}', ${isBlocked ? 'true' : 'false'})" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+                            Rujukan lab luar (tidak ditagih & tanpa potong stok)
+                          </label>
                         </div>`;
                     }).join('')}
                   </div>
@@ -1780,6 +1871,31 @@
       el.className = `text-[10px] font-bold px-2 py-1 rounded-full shrink-0 ${cls}`;
     }
 
+    function toggleLabExternal(labId, wasBlocked) {
+      const cb = document.getElementById('lab-ext-' + labId);
+      const inp = document.getElementById('lab-val-' + labId);
+      const card = document.getElementById('lab-card-' + labId);
+      if (!cb || !inp) return;
+      const isExt = cb.checked;
+      if (isExt) {
+        inp.disabled = false;
+        inp.placeholder = 'Masukkan hasil rujukan lab luar';
+        inp.classList.remove('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
+        inp.classList.add('bg-white');
+        if (card) { card.classList.remove('border-rose-200', 'bg-rose-50/40', 'border-slate-200'); card.classList.add('border-sky-200', 'bg-sky-50/40'); }
+      } else if (wasBlocked) {
+        inp.value = '';
+        inp.disabled = true;
+        inp.placeholder = 'Terkunci — centang Rujukan Luar jika dari luar';
+        inp.classList.add('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
+        inp.classList.remove('bg-white');
+        if (card) { card.classList.remove('border-sky-200', 'bg-sky-50/40'); card.classList.add('border-rose-200', 'bg-rose-50/40'); }
+      } else {
+        inp.placeholder = 'Kosongkan jika tidak dicek';
+        if (card) { card.classList.remove('border-sky-200', 'bg-sky-50/40'); card.classList.add('border-slate-200'); }
+      }
+    }
+
     function saveExamData(e, visitId) {
       e.preventDefault();
       const visit = state.visits.find(v => v.id === visitId);
@@ -1796,31 +1912,36 @@
       const blockedLabs = [];
       if (getTierRules().lab) LAB_MASTER.forEach(l => {
         const el = document.getElementById(`lab-val-${l.id}`);
+        const ext = Boolean(document.getElementById(`lab-ext-${l.id}`)?.checked);
         const raw = el?.value;
         if (raw !== '' && raw !== undefined) {
-          if (!prevLabIds.has(l.id)) {
+          if (!prevLabIds.has(l.id) && !ext) {
             const rst = getLabReagentStatus(l);
-            if (rst.tracked && !rst.ok) {
+            if (!rst.tracked) {
+              blockedLabs.push(`${l.name} (belum terdaftar di stok — daftarkan stok atau centang Rujukan Luar)`);
+              return;
+            }
+            if (!rst.ok) {
               blockedLabs.push(`${l.name} (sisa ${rst.qty}, butuh ${rst.needed})`);
               return;
             }
           }
           const val = Number(raw);
           const flag = val > l.max ? 'Tinggi' : (val < l.min ? 'Rendah' : 'Normal');
-          labs.push({ labId: l.id, value: val, flag });
+          labs.push(ext ? { labId: l.id, value: val, flag, external: true } : { labId: l.id, value: val, flag });
         }
       });
       if (blockedLabs.length > 0) {
-        showToast(`Tidak bisa disimpan — stok reagen kurang/habis: ${blockedLabs.join(', ')}. Silakan restok terlebih dahulu.`, 'error');
+        showToast(`Tidak bisa disimpan: ${blockedLabs.join('; ')}.`, 'error');
         return;
       }
       visit.labResults = labs;
-      // Hitung pemotongan reagen lab hanya untuk parameter lab yang baru ditambahkan
+      // Hitung pemotongan reagen lab hanya untuk parameter lab internal yang baru ditambahkan
       const labDeds = [];
       let labDedCount = 0;
       if (getTierRules().lab) {
         (visit.labResults || []).forEach(r => {
-          if (prevLabIds.has(r.labId)) return;
+          if (prevLabIds.has(r.labId) || r.external) return;
           const lm = getLab(r.labId);
           if (lm) {
             const qUse = Number(lm.qtyUse) || 1;
@@ -1942,7 +2063,7 @@
                   <div class="flex flex-wrap gap-1.5 text-[11px]">
                     ${p.allergy !== 'Tidak ada' ? `<span class="px-2 py-1 rounded-full bg-rose-100 text-rose-700 font-semibold">⚠ Alergi: ${p.allergy}</span>` : ''}
                     ${visit.vitals ? `<span class="px-2 py-1 rounded-full font-semibold ${visit.vitals.sys>=140||visit.vitals.dia>=90?'bg-rose-100 text-rose-700':'bg-emerald-50 text-emerald-700'}">TD: ${visit.vitals.sys}/${visit.vitals.dia} mmHg</span>` : `<span class="px-2 py-1 rounded-full bg-slate-100 text-slate-500">Belum cek tensi</span>`}
-                    ${visit.labResults.map(r => `<span class="px-2 py-1 rounded-full font-semibold ${r.flag==='Tinggi'?'bg-rose-100 text-rose-700':(r.flag==='Rendah'?'bg-amber-100 text-amber-700':'bg-emerald-50 text-emerald-700')}">${getLab(r.labId)?.name}: ${r.value} (${r.flag})</span>`).join('')}
+                    ${visit.labResults.map(r => `<span class="px-2 py-1 rounded-full font-semibold ${r.flag==='Tinggi'?'bg-rose-100 text-rose-700':(r.flag==='Rendah'?'bg-amber-100 text-amber-700':'bg-emerald-50 text-emerald-700')}">${getLab(r.labId)?.name}${r.external ? ' [Luar]' : ''}: ${r.value} (${r.flag})</span>`).join('')}
                     ${(getTierRules().lab && state.rbac[state.currentRole]?.pemeriksaan) ? `<button type="button" onclick="jumpToExam('${visit.id}')" class="px-2.5 py-1 rounded-full font-semibold bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 inline-flex items-center gap-1 transition"><i data-lucide="flask-conical" class="w-3 h-3"></i> + Tambah Lab</button>` : ''}
                   </div>
                 </div>
@@ -1954,7 +2075,7 @@
                   <div class="w-9 h-9 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center shrink-0"><i data-lucide="lock" class="w-4 h-4"></i></div>
                   <div>
                     <div class="font-semibold text-slate-800">Odontogram FDI (11–48) Terkunci (Paket Basic)</div>
-                    <div class="text-[11px] text-slate-500">Upgrade ke paket <strong>Professional</strong> atau <strong>Enterprise</strong> untuk menggunakan odontogram gigi interaktif.</div>
+                    <div class="text-[11px] text-slate-500">Upgrade ke paket <strong>Professional</strong> untuk menggunakan odontogram gigi interaktif.</div>
                   </div>
                 </div>
               ` : `
@@ -2015,7 +2136,9 @@
                     <select id="add-med-id" onchange="syncMedUnitDropdown()" class="w-full min-w-0 text-xs border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
                       ${MEDICINE_MASTER.map(m => {
                         const info = getMedUnitInfo(m);
-                        const label = info.qtyPerStrip > 1 ? `${m.name} — ${rp(info.priceStrip)}/strip (${info.qtyPerStrip} ${info.unitLabel}) · ${rp(info.priceUnit)}/${info.unitLabel}` : `${m.name} — ${rp(info.priceStrip)}/${info.unitLabel}`;
+                        const st = getMedStockInfo(m);
+                        const stTxt = st.tracked ? (st.qty > 0 ? ` [Sisa: ${st.qty} ${st.unit}]` : ' [Stok Habis]') : ' [Non-stok]';
+                        const label = (info.qtyPerStrip > 1 ? `${m.name} — ${rp(info.priceStrip)}/strip (${info.qtyPerStrip} ${info.unitLabel}) · ${rp(info.priceUnit)}/${info.unitLabel}` : `${m.name} — ${rp(info.priceStrip)}/${info.unitLabel}`) + stTxt;
                         return `<option value="${m.id}">${label}</option>`;
                       }).join('')}
                     </select>
@@ -2041,6 +2164,10 @@
                         <option value="2×1 kumur (jangan ditelan)"></option>
                       </datalist>
                     </div>
+                    <label class="inline-flex items-center gap-1.5 text-[11px] font-medium text-sky-700 cursor-pointer select-none">
+                      <input id="add-med-ext" type="checkbox" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+                      Resep tebus luar (tidak ditagih & tanpa potong stok)
+                    </label>
                     <div class="grid grid-cols-2 gap-2">
                       <button type="button" onclick="addMedicine('${visit.id}')" class="w-full bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3 py-2 rounded-lg">+ Obat</button>
                       <button type="button" onclick="openRacikanModal('${visit.id}')" class="w-full bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs font-semibold px-3 py-2 rounded-lg">+ Racikan / Puyer</button>
@@ -2102,7 +2229,10 @@
       const tooth = document.getElementById('add-srv-tooth').value.trim() || 'Umum';
       const srv = SERVICE_MASTER.find(s => s.id === srvId);
       if (!v || !srv) return;
-      v.treatments.push({ id: srv.id, name: srv.name, tooth, price: srv.price });
+      const docName = (state.currentUser && state.currentUser.name) ? state.currentUser.name : (ROLE_META[state.currentRole]?.name || 'Dokter');
+      const docId = (state.currentUser && state.currentUser.id) ? state.currentUser.id : '';
+      const actorRole = (state.currentUser && state.currentUser.role) ? state.currentUser.role : (state.currentRole || 'dokter');
+      v.treatments.push({ id: srv.id, name: srv.name, tooth, price: srv.price, doctorName: docName, doctorId: docId, actorRole });
       renderView();
       showToast(`${srv.name} ditambahkan ke tindakan.`, 'success');
     }
@@ -2137,9 +2267,25 @@
       const unit = isStrip ? 'strip' : info.unitLabel;
       const unitPrice = isStrip ? info.priceStrip : info.priceUnit;
       const stockQty = isStrip ? (qty * info.qtyPerStrip) : qty;
-      v.medicines.push({ id: med.id, name: med.name, qty, unit, price: unitPrice, stockQty, signa });
+      const ext = Boolean(document.getElementById('add-med-ext')?.checked);
+      const st = getMedStockInfo(med);
+      if (!ext) {
+        if (!st.tracked) {
+          showToast(`${med.name} belum terdaftar di Stok Bahan. Daftarkan stok atau centang "Resep tebus luar".`, 'error');
+          return;
+        }
+        if (st.qty < stockQty) {
+          showToast(`Stok ${med.name} ${st.qty <= 0 ? 'habis' : 'tidak mencukupi'} (sisa ${st.qty} ${st.unit}, butuh ${stockQty}). Restok dulu atau centang "Resep tebus luar".`, 'error');
+          return;
+        }
+      }
+      v.medicines.push(
+        ext
+          ? { id: med.id, name: med.name, qty, unit, price: 0, stockQty: 0, signa, external: true }
+          : { id: med.id, name: med.name, qty, unit, price: unitPrice, stockQty, signa }
+      );
       renderView();
-      showToast(`${med.name} (x${qty} ${unit})${signa ? ' · ' + signa : ''} ditambahkan.`, 'success');
+      showToast(`${med.name} (x${qty} ${unit})${ext ? ' [Tebus Luar - Rp0]' : ''}${signa ? ' · ' + signa : ''} ditambahkan.`, 'success');
     }
 
     let racikanCompDraft = [];
@@ -2206,7 +2352,9 @@
           <select onchange="racikanCompDraft[${idx}].id=this.value; updateRacikanTotalPreview()" class="flex-1 min-w-0 border border-slate-200 rounded-lg px-2 py-1.5 bg-white text-xs">
             ${MEDICINE_MASTER.map(m => {
               const info = getMedUnitInfo(m);
-              return `<option value="${m.id}" ${m.id===row.id?'selected':''}>${m.name} — ${rp(info.priceUnit)}/${info.unitLabel}</option>`;
+              const st = getMedStockInfo(m);
+              const stTxt = st.tracked ? (st.qty > 0 ? ` [Sisa: ${st.qty} ${st.unit}]` : ' [Stok Habis]') : ' [Non-stok]';
+              return `<option value="${m.id}" ${m.id===row.id?'selected':''}>${m.name} — ${rp(info.priceUnit)}/${info.unitLabel}${stTxt}</option>`;
             }).join('')}
           </select>
           <input type="number" step="0.5" min="0.5" value="${row.qty}" oninput="racikanCompDraft[${idx}].qty=Number(this.value)||0; updateRacikanTotalPreview()" class="w-16 border border-slate-200 rounded-lg px-2 py-1.5 text-center font-semibold text-xs" />
@@ -2309,6 +2457,7 @@
           }
         });
         (v.medicines || []).forEach(m => {
+          if (m.external) return;
           if (m.isRacikan && Array.isArray(m.components)) {
             m.components.forEach(c => {
               const med = MEDICINE_MASTER.find(x => x.id === c.id);
@@ -2341,6 +2490,92 @@
     // =========================================================================
     // 5. KASIR, SHIFT & STRUK THERMAL
     // =========================================================================
+    function setCommissionPct(val) {
+      const n = Math.max(0, Math.min(100, Number(val) || 0));
+      state.commissionPct = n;
+      try { localStorage.setItem('dentacare_comm_pct', String(n)); } catch (e) {}
+      renderView();
+    }
+
+    function setCommissionPctTgm(val) {
+      const n = Math.max(0, Math.min(100, Number(val) || 0));
+      state.commissionPctTgm = n;
+      try { localStorage.setItem('dentacare_comm_pct_tgm', String(n)); } catch (e) {}
+      renderView();
+    }
+
+    function getCommissionData() {
+      const pctDoc = Number(state.commissionPct) || 0;
+      const pctTgm = Number(state.commissionPctTgm) || 0;
+      const monthPrefix = TODAY.slice(0, 7);
+      const allRows = [];
+      state.visits.forEach(v => {
+        if (!v.paid) return;
+        if (state.commissionPeriod === 'hari_ini' && v.date !== TODAY) return;
+        if (state.commissionPeriod === 'bulan' && String(v.date || '').slice(0, 7) !== monthPrefix) return;
+        const p = getPatient(v.patientId);
+        (v.treatments || []).forEach(t => {
+          const price = Number(t.price) || 0;
+          const doc = t.doctorName || 'Nakes Klinik (lama)';
+          const role = t.actorRole || 'dokter';
+          const isTgm = role === 'perawat';
+          const roleLabel = isTgm ? 'Perawat Gigi / TGM' : (role === 'owner' ? 'Owner / Dokter' : (role === 'kasir' ? 'Resepsionis / Kasir' : 'Dokter Gigi'));
+          const pctUsed = isTgm ? pctTgm : pctDoc;
+          allRows.push({
+            date: v.date || '-',
+            invoiceId: v.invoiceId || '-',
+            patientName: p ? p.name : '-',
+            rm: p ? p.rm : '-',
+            treatmentName: t.name || '-',
+            tooth: t.tooth || 'Umum',
+            doctorName: doc,
+            actorRole: role,
+            roleLabel,
+            pctUsed,
+            price,
+            comm: Math.round(price * pctUsed / 100),
+          });
+        });
+      });
+      const doctors = Array.from(new Set(allRows.map(r => r.doctorName))).sort();
+      const rows = state.commissionDoctor === 'all' ? allRows : allRows.filter(r => r.doctorName === state.commissionDoctor);
+      const byDoctorMap = {};
+      rows.forEach(r => {
+        if (!byDoctorMap[r.doctorName]) byDoctorMap[r.doctorName] = { name: r.doctorName, roleLabel: r.roleLabel, isTgm: r.actorRole === 'perawat', pctUsed: r.pctUsed, count: 0, total: 0, comm: 0 };
+        byDoctorMap[r.doctorName].count += 1;
+        byDoctorMap[r.doctorName].total += r.price;
+        byDoctorMap[r.doctorName].comm += r.comm;
+      });
+      const byDoctor = Object.values(byDoctorMap).sort((a, b) => b.total - a.total);
+      const totalRevenue = rows.reduce((s, r) => s + r.price, 0);
+      const totalComm = rows.reduce((s, r) => s + r.comm, 0);
+      return { pctDoc, pctTgm, rows, doctors, byDoctor, totalRevenue, totalComm };
+    }
+
+    function exportCommissionCsv() {
+      const { rows } = getCommissionData();
+      if (!rows.length) {
+        showToast('Tidak ada data komisi untuk diekspor.', 'error');
+        return;
+      }
+      const esc = s => '"' + String(s ?? '').replace(/"/g, '""') + '"';
+      const header = ['Tanggal', 'No Invoice', 'Pasien', 'RM', 'Tindakan', 'Gigi', 'Pelaksana', 'Peran', 'Tarif', 'Persen Komisi', 'Nominal Komisi'];
+      const lines = [header.map(esc).join(',')];
+      rows.forEach(r => {
+        lines.push([r.date, r.invoiceId, r.patientName, r.rm, r.treatmentName, r.tooth, r.doctorName, r.roleLabel, r.price, r.pctUsed + '%', r.comm].map(esc).join(','));
+      });
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `komisi_tindakan_${TODAY}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Laporan komisi (${rows.length} tindakan) diunduh.`, 'success');
+    }
+
     function renderKasir() {
       const pending = state.visits.filter(v => v.status === 'kasir' && !v.paid);
       if (!state.selectedVisitForCashier && pending.length) {
@@ -2367,6 +2602,7 @@
             <div class="flex items-center gap-2">
               <button onclick="state.cashierTab='siap_bayar'; renderView()" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${state.cashierTab==='siap_bayar'?'bg-teal-50 text-teal-700 border border-teal-200':'bg-slate-100 text-slate-600'}">Siap Bayar (${pending.length})</button>
               <button onclick="state.cashierTab='riwayat'; renderView()" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${state.cashierTab==='riwayat'?'bg-teal-50 text-teal-700 border border-teal-200':'bg-slate-100 text-slate-600'}">Riwayat (${state.invoices.length})</button>
+              <button onclick="state.cashierTab='komisi'; renderView()" class="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 ${state.cashierTab==='komisi'?'bg-teal-50 text-teal-700 border border-teal-200':'bg-slate-100 text-slate-600'}">Komisi${getTierRules().komisi ? '' : ' <span class="text-[9px] px-1 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">PRO</span>'}</button>
               <button onclick="toggleCashierShift()" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white ${state.shiftOpen ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'}">
                 ${state.shiftOpen ? 'Tutup Shift' : 'Buka Shift'}
               </button>
@@ -2374,6 +2610,12 @@
           </div>
 
           ${state.cashierTab === 'riwayat' ? `
+            ${state.hasMoreHistory ? `
+              <div class="mb-3 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+                <span>Menampilkan <b>90 hari terakhir</b> (${state.omittedVisits} kunjungan &amp; ${state.omittedInvoices} transaksi lama belum dimuat agar aplikasi tetap cepat).</span>
+                <button onclick="loadFullHistoryFromServer()" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold whitespace-nowrap">Muat Semua Riwayat</button>
+              </div>
+            ` : ''}
             <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto scroll-thin">
               <table class="w-full text-left text-xs min-w-[640px]">
                 <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
@@ -2396,13 +2638,123 @@
                       <td class="px-4 py-3 text-right font-bold text-slate-900">${rp(inv.total)}</td>
                       <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
                         <button onclick="openReceiptModal('${inv.id}')" class="text-[11px] font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 px-2.5 py-1 rounded-lg">Struk</button>
+                        ${(getTierRules().reminderWa && inv.phone) ? `<a href="${buildReminderWaUrl({ name: inv.patientName, phone: inv.phone }, state.visits.find(x => x.id === inv.visitId) || { date: inv.date, treatments: [] })}" target="_blank" rel="noopener" class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg">Reminder WA</a>` : ''}
                         <a href="https://wa.me/${formatWaNumber(inv.phone)}?text=${encodeURIComponent(`Halo ${inv.patientName}, terima kasih telah berkunjung ke ${state.clinic.name}. No. Struk: ${inv.id}, Total: ${rp(inv.total)} (${inv.method}).`)}" target="_blank" rel="noopener" class="inline-flex text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg">WA</a>
                       </td>
                     </tr>`).join('')}
                 </tbody>
               </table>
             </div>
-          ` : `
+          ` : state.cashierTab === 'komisi' ? (!getTierRules().komisi ? `
+            <div class="bg-white rounded-2xl border border-dashed border-amber-300 p-8 text-center shadow-sm space-y-2.5">
+              <div class="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto"><i data-lucide="lock" class="w-5 h-5"></i></div>
+              <h3 class="text-sm font-bold text-slate-900">Laporan Komisi Dokter & Perawat Gigi / TGM</h3>
+              <p class="text-xs text-slate-500 max-w-md mx-auto">Fitur perhitungan komisi otomatis terpisah (Dokter Gigi & TGM), filter periode/pelaksana, dan Export CSV tersedia pada paket <strong>Professional</strong>.</p>
+              <div class="text-[11px] font-semibold text-amber-700">Paket aktif saat ini: ${getTierRules().label}</div>
+            </div>
+          ` : (() => {
+            const c = getCommissionData();
+            return `
+              <div class="space-y-4">
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-end justify-between gap-3">
+                  <div class="flex flex-wrap items-end gap-3">
+                    <div>
+                      <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Periode</label>
+                      <select onchange="state.commissionPeriod=this.value; renderView()" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 outline-none focus:ring-2 focus:ring-teal-500">
+                        <option value="bulan" ${state.commissionPeriod==='bulan'?'selected':''}>Bulan Ini</option>
+                        <option value="hari_ini" ${state.commissionPeriod==='hari_ini'?'selected':''}>Hari Ini</option>
+                        <option value="semua" ${state.commissionPeriod==='semua'?'selected':''}>Semua</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Pelaksana (Nakes)</label>
+                      <select onchange="state.commissionDoctor=this.value; renderView()" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 outline-none focus:ring-2 focus:ring-teal-500">
+                        <option value="all" ${state.commissionDoctor==='all'?'selected':''}>Semua Nakes</option>
+                        ${c.doctors.map(d => `<option value="${d}" ${state.commissionDoctor===d?'selected':''}>${d}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Komisi Dokter (%)</label>
+                      <input type="number" min="0" max="100" step="1" value="${c.pctDoc}" onchange="setCommissionPct(this.value)" class="w-24 text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 outline-none focus:ring-2 focus:ring-teal-500 font-semibold text-teal-700" />
+                    </div>
+                    <div>
+                      <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Komisi TGM (%)</label>
+                      <input type="number" min="0" max="100" step="1" value="${c.pctTgm}" onchange="setCommissionPctTgm(this.value)" class="w-24 text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 outline-none focus:ring-2 focus:ring-sky-500 font-semibold text-sky-700" />
+                    </div>
+                  </div>
+                  <button type="button" onclick="exportCommissionCsv()" class="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV
+                  </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                    <div class="text-xs text-slate-500 font-medium">Tindakan Lunas</div>
+                    <div class="text-2xl font-bold text-slate-900 mt-1">${c.rows.length}</div>
+                  </div>
+                  <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                    <div class="text-xs text-slate-500 font-medium">Omzet Tindakan</div>
+                    <div class="text-2xl font-bold text-slate-900 mt-1">${rp(c.totalRevenue)}</div>
+                  </div>
+                  <div class="bg-white rounded-2xl border border-teal-200 bg-teal-50/40 p-4 shadow-sm">
+                    <div class="text-xs text-teal-700 font-medium">Total Komisi (Dr ${c.pctDoc}% · TGM ${c.pctTgm}%)</div>
+                    <div class="text-2xl font-bold text-teal-700 mt-1">${rp(c.totalComm)}</div>
+                  </div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto scroll-thin">
+                  <div class="px-4 py-3 border-b border-slate-100 bg-slate-50/70 text-xs font-bold uppercase tracking-wider text-slate-500">Rekap per Pelaksana (Dokter Gigi & TGM)</div>
+                  <table class="w-full text-left text-xs min-w-[540px]">
+                    <thead class="bg-slate-50 border-b border-slate-200 text-slate-500">
+                      <tr>
+                        <th class="px-4 py-2.5">Pelaksana</th>
+                        <th class="px-4 py-2.5">Peran</th>
+                        <th class="px-4 py-2.5 text-center">Jml Tindakan</th>
+                        <th class="px-4 py-2.5 text-right">Omzet Tindakan</th>
+                        <th class="px-4 py-2.5 text-right">Komisi</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                      ${c.byDoctor.map(d => `
+                        <tr>
+                          <td class="px-4 py-2.5 font-semibold text-slate-800">${d.name}</td>
+                          <td class="px-4 py-2.5"><span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${d.isTgm ? 'bg-sky-50 text-sky-700' : 'bg-teal-50 text-teal-700'}">${d.roleLabel} (${d.pctUsed}%)</span></td>
+                          <td class="px-4 py-2.5 text-center">${d.count}</td>
+                          <td class="px-4 py-2.5 text-right font-medium">${rp(d.total)}</td>
+                          <td class="px-4 py-2.5 text-right font-bold text-teal-700">${rp(d.comm)}</td>
+                        </tr>`).join('') || `<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Belum ada tindakan lunas pada periode ini.</td></tr>`}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto scroll-thin">
+                  <div class="px-4 py-3 border-b border-slate-100 bg-slate-50/70 text-xs font-bold uppercase tracking-wider text-slate-500">Rincian Tindakan Lunas</div>
+                  <table class="w-full text-left text-xs min-w-[700px]">
+                    <thead class="bg-slate-50 border-b border-slate-200 text-slate-500">
+                      <tr>
+                        <th class="px-4 py-2.5">Tanggal</th>
+                        <th class="px-4 py-2.5">Pasien</th>
+                        <th class="px-4 py-2.5">Tindakan & Gigi</th>
+                        <th class="px-4 py-2.5">Pelaksana</th>
+                        <th class="px-4 py-2.5 text-right">Tarif</th>
+                        <th class="px-4 py-2.5 text-right">Komisi</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                      ${c.rows.map(r => `
+                        <tr>
+                          <td class="px-4 py-2.5 font-mono text-[11px] text-slate-600">${r.date}</td>
+                          <td class="px-4 py-2.5"><div class="font-semibold text-slate-800">${r.patientName}</div><div class="text-[10px] text-slate-400 font-mono">${r.invoiceId}</div></td>
+                          <td class="px-4 py-2.5">${r.treatmentName} <span class="text-[10px] text-slate-400">(${r.tooth})</span></td>
+                          <td class="px-4 py-2.5"><div class="text-slate-700 font-medium">${r.doctorName}</div><div class="text-[10px] text-slate-400">${r.roleLabel} · ${r.pctUsed}%</div></td>
+                          <td class="px-4 py-2.5 text-right font-medium">${rp(r.price)}</td>
+                          <td class="px-4 py-2.5 text-right font-bold text-teal-700">${rp(r.comm)}</td>
+                        </tr>`).join('') || `<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Tidak ada rincian tindakan pada periode ini.</td></tr>`}
+                    </tbody>
+                  </table>
+                </div>
+              </div>`;
+          })()) : `
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
               <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden self-start">
                 <div class="px-4 py-3 border-b border-slate-100 bg-slate-50/70 text-xs font-bold uppercase tracking-wider text-slate-500">Tagihan Siap Bayar</div>
@@ -2435,7 +2787,7 @@
 
                   <div class="space-y-2 text-xs mb-4">
                     ${visit.treatments.map(t => `<div class="flex justify-between"><span>${t.name} [${t.tooth}]</span><span class="font-semibold">${rp(t.price)}</span></div>`).join('')}
-                    ${visit.labResults.map(r => { const l = getLab(r.labId); return `<div class="flex justify-between"><span>Lab: ${l.name}</span><span class="font-semibold">${rp(l.price)}</span></div>`; }).join('')}
+                    ${visit.labResults.map(r => { const l = getLab(r.labId); return `<div class="flex justify-between"><span>Lab: ${l.name}${r.external ? ' <em class="text-[10px] text-sky-600 font-semibold">(Lab Luar)</em>' : ''}</span><span class="font-semibold ${r.external ? 'text-slate-400 line-through' : ''}">${r.external ? 'Rp0' : rp(l.price)}</span></div>`; }).join('')}
                     ${visit.medicines.map(m => `<div class="flex justify-between gap-2"><div><span>${m.isRacikan ? 'Racikan: ' : 'Obat: '}${m.name}${m.isRacikan ? '' : ` x${m.qty}${m.unit ? ' ' + m.unit : ''}`}</span>${m.isRacikan && m.components?.length ? `<div class="text-[10px] text-slate-500">${m.components.map(c => `${c.name} x${c.qty}`).join(', ')}</div>` : ''}${m.signa ? `<div class="text-[11px] text-teal-700">${m.signa}</div>` : ''}</div><span class="font-semibold shrink-0">${rp(m.price * m.qty)}</span></div>`).join('')}
                     <div class="border-t border-slate-200 pt-2.5 flex justify-between text-sm font-bold text-slate-900">
                       <span>Total Tagihan</span>
@@ -2579,90 +2931,283 @@
     // =========================================================================
     function renderStok() {
       const q = state.stockSearch.trim().toLowerCase();
-      const filtered = state.inventory.filter(i => {
-        if (state.stockFilter === 'low' && i.qty > i.minQty) return false;
-        if (state.stockFilter === 'exp' && (!i.exp || Number(i.qty) <= 0 || daysUntil(i.exp) > 90)) return false;
-        if (q) return i.name.toLowerCase().includes(q) || i.batch.toLowerCase().includes(q) || i.loc.toLowerCase().includes(q);
-        return true;
-      }).sort((a, b) => a.exp.localeCompare(b.exp));
 
-      const lowCnt = state.inventory.filter(i => i.qty <= i.minQty).length;
-      const expCnt = state.inventory.filter(i => daysUntil(i.exp) <= 90).length;
+      // Group all inventory rows by normalized product name
+      const groupMap = {};
+      state.inventory.forEach(item => {
+        const key = String(item.name || '').trim().toLowerCase() || item.id;
+        if (!groupMap[key]) {
+          groupMap[key] = {
+            key,
+            name: item.name,
+            cat: item.cat || '-',
+            unit: item.unit || '',
+            minQty: Number(item.minQty) || 0,
+            batches: [],
+          };
+        }
+        groupMap[key].batches.push(item);
+        if ((Number(item.minQty) || 0) > groupMap[key].minQty) {
+          groupMap[key].minQty = Number(item.minQty) || 0;
+        }
+      });
+
+      const allGroups = Object.values(groupMap).map(g => {
+        g.batches.sort((a, b) => (a.exp || '9999-12-31').localeCompare(b.exp || '9999-12-31'));
+        g.totalQty = g.batches.reduce((s, b) => s + Math.max(0, Number(b.qty) || 0), 0);
+        g.locs = Array.from(new Set(g.batches.map(b => b.loc).filter(Boolean)));
+        g.isLow = g.totalQty <= g.minQty;
+        g.hasNearExp = g.batches.some(b => b.exp && Number(b.qty) > 0 && daysUntil(b.exp) <= 90);
+        g.nearestExp = (g.batches.find(b => b.exp && Number(b.qty) > 0)?.exp) || '9999-12-31';
+        return g;
+      });
+
+      const catCount = (cat) => allGroups.filter(g => cat === 'all' ? true : g.cat === cat).length;
+
+      const filteredGroups = allGroups.filter(g => {
+        if (state.stockCat !== 'all' && g.cat !== state.stockCat) return false;
+        if (state.stockFilter === 'low' && !g.isLow) return false;
+        if (state.stockFilter === 'exp' && !g.hasNearExp) return false;
+        if (q) {
+          const matchName = g.name.toLowerCase().includes(q) || g.cat.toLowerCase().includes(q);
+          const matchBatch = g.batches.some(b =>
+            String(b.batch || '').toLowerCase().includes(q) ||
+            String(b.loc || '').toLowerCase().includes(q) ||
+            String(b.exp || '').toLowerCase().includes(q)
+          );
+          if (!matchName && !matchBatch) return false;
+        }
+        return true;
+      }).sort((a, b) => a.nearestExp.localeCompare(b.nearestExp));
+
+      const lowCnt = allGroups.filter(g => g.isLow).length;
+      const expCnt = state.inventory.filter(i => i.exp && Number(i.qty) > 0 && daysUntil(i.exp) <= 90).length;
+
+      const renderEdBadge = (b, qty) => {
+        const hasExp = Boolean(b.exp);
+        const d = hasExp ? daysUntil(b.exp) : 99999;
+        const isExpired = hasExp && qty > 0 && d <= 0;
+        const isCrit30 = hasExp && qty > 0 && d > 0 && d <= 30;
+        const isWarn90 = hasExp && qty > 0 && d > 30 && d <= 90;
+        if (qty <= 0) return { isExpired, isCrit30, isWarn90, html: `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">Habis</span>` };
+        if (!hasExp) return { isExpired, isCrit30, isWarn90, html: `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">Non-ED</span>` };
+        if (isExpired) return { isExpired, isCrit30, isWarn90, html: `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-800">SUDAH ED</span>` };
+        if (isCrit30) return { isExpired, isCrit30, isWarn90, html: `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">${d} hr</span>` };
+        if (isWarn90) return { isExpired, isCrit30, isWarn90, html: `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700">${d} hr</span>` };
+        return { isExpired, isCrit30, isWarn90, html: `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">Aman</span>` };
+      };
+
+      const catTabs = [
+        { key: 'all', label: 'Semua' },
+        { key: 'BHP Gigi', label: 'BHP Gigi' },
+        { key: 'Obat', label: 'Obat' },
+        { key: 'Reagen Lab', label: 'Reagen Lab' },
+      ];
 
       return `
         <div class="fade-in space-y-4">
           <div class="grid grid-cols-3 gap-3">
             <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-              <div class="text-xs text-slate-500">Total SKU Bahan</div>
-              <div class="text-xl font-bold text-slate-900 mt-1">${state.inventory.length}</div>
+              <div class="text-xs text-slate-500">Produk / Obat</div>
+              <div class="text-xl font-bold text-slate-900 mt-1">${allGroups.length}</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">${state.inventory.length} batch tercatat</div>
             </div>
             <div class="bg-white rounded-2xl border border-amber-200 p-4 shadow-sm">
               <div class="text-xs text-amber-700 font-medium">Stok Menipis</div>
               <div class="text-xl font-bold text-amber-700 mt-1">${lowCnt}</div>
+              <div class="text-[10px] text-amber-600/80 mt-0.5">produk di bawah min</div>
             </div>
             <div class="bg-white rounded-2xl border border-rose-200 p-4 shadow-sm">
-              <div class="text-xs text-rose-700 font-medium">ED ≤ 90 Hari</div>
+              <div class="text-xs text-rose-700 font-medium">Batch ED ≤ 90 Hr</div>
               <div class="text-xl font-bold text-rose-700 mt-1">${expCnt}</div>
+              <div class="text-[10px] text-rose-600/80 mt-0.5">stok aktif mendekati ED</div>
             </div>
           </div>
 
           <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg self-start">
-                <button onclick="state.stockFilter='all'; renderView()" class="px-2.5 py-1 rounded-md text-xs font-semibold ${state.stockFilter==='all'?'bg-white text-teal-700 shadow-sm':'text-slate-600'}">Semua</button>
-                <button onclick="state.stockFilter='low'; renderView()" class="px-2.5 py-1 rounded-md text-xs font-semibold ${state.stockFilter==='low'?'bg-white text-amber-700 shadow-sm':'text-slate-600'}">Menipis</button>
-                <button onclick="state.stockFilter='exp'; renderView()" class="px-2.5 py-1 rounded-md text-xs font-semibold ${state.stockFilter==='exp'?'bg-white text-rose-700 shadow-sm':'text-slate-600'}">ED ≤ 90 Hr</button>
+            <!-- Tab Kategori -->
+            <div class="px-4 pt-3 border-b border-slate-100 flex items-center gap-1 overflow-x-auto scroll-thin">
+              ${catTabs.map(t => `
+                <button type="button" onclick="state.stockCat='${t.key}'; renderView()" class="px-3 py-2 text-xs font-semibold border-b-2 transition whitespace-nowrap ${state.stockCat===t.key ? 'border-teal-600 text-teal-700' : 'border-transparent text-slate-500 hover:text-slate-800'}">
+                  ${t.label} <span class="ml-1 text-[10px] px-1.5 py-0.5 rounded-full ${state.stockCat===t.key ? 'bg-teal-50 text-teal-700' : 'bg-slate-100 text-slate-500'}">${catCount(t.key)}</span>
+                </button>`).join('')}
+            </div>
+
+            <!-- Bar Filter & Aksi -->
+            <div class="p-4 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
+                  <button onclick="state.stockFilter='all'; renderView()" class="px-2.5 py-1 rounded-md text-xs font-semibold ${state.stockFilter==='all'?'bg-white text-teal-700 shadow-sm':'text-slate-600'}">Semua</button>
+                  <button onclick="state.stockFilter='low'; renderView()" class="px-2.5 py-1 rounded-md text-xs font-semibold ${state.stockFilter==='low'?'bg-white text-amber-700 shadow-sm':'text-slate-600'}">Menipis</button>
+                  <button onclick="state.stockFilter='exp'; renderView()" class="px-2.5 py-1 rounded-md text-xs font-semibold ${state.stockFilter==='exp'?'bg-white text-rose-700 shadow-sm':'text-slate-600'}">ED ≤ 90 Hr</button>
+                </div>
+                <label class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 cursor-pointer select-none">
+                  <input type="checkbox" ${state.showEmptyBatches ? 'checked' : ''} onchange="state.showEmptyBatches=this.checked; renderView()" class="rounded border-slate-300 text-teal-600 focus:ring-teal-500" />
+                  Tampilkan batch habis
+                </label>
               </div>
-              <div class="flex items-center gap-2">
-                <input value="${state.stockSearch}" oninput="state.stockSearch=this.value; renderView()" placeholder="Cari bahan / batch / rak..." class="text-xs border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-teal-500 outline-none w-44 sm:w-52" />
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="flex items-center bg-slate-100 p-0.5 rounded-lg">
+                  <button type="button" onclick="state.stockView='table'; renderView()" class="px-2.5 py-1.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 ${state.stockView==='table'?'bg-white text-teal-700 shadow-sm':'text-slate-600'}"><i data-lucide="table" class="w-3.5 h-3.5"></i> Tabel</button>
+                  <button type="button" onclick="state.stockView='card'; renderView()" class="px-2.5 py-1.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 ${state.stockView==='card'?'bg-white text-teal-700 shadow-sm':'text-slate-600'}"><i data-lucide="layout-grid" class="w-3.5 h-3.5"></i> Kartu</button>
+                </div>
+                <input value="${state.stockSearch}" oninput="state.stockSearch=this.value; renderView()" placeholder="Cari obat / batch / rak..." class="text-xs border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-teal-500 outline-none w-44 sm:w-48" />
                 <button onclick="openAddStockModal()" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold px-3 py-2 rounded-lg inline-flex items-center gap-1 shrink-0">
                   <i data-lucide="plus" class="w-3.5 h-3.5"></i> Bahan Baru
                 </button>
               </div>
             </div>
 
-            <div class="overflow-x-auto scroll-thin">
-              <table class="w-full text-left text-xs min-w-[680px]">
-                <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
-                  <tr>
-                    <th class="px-4 py-3">Nama Bahan / Obat</th>
-                    <th class="px-4 py-3">Kategori</th>
-                    <th class="px-4 py-3">Batch / Lokasi</th>
-                    <th class="px-4 py-3">Kedaluwarsa (FEFO)</th>
-                    <th class="px-4 py-3 text-center">Stok</th>
-                    <th class="px-4 py-3 text-right">Penyesuaian</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                  ${filtered.map(item => {
-                    const d = daysUntil(item.exp);
-                    const isLow = item.qty <= item.minQty;
-                    const isExp = d <= 90;
-                    return `
-                      <tr class="hover:bg-slate-50/70">
-                        <td class="px-4 py-3 font-semibold text-slate-900">${item.name}</td>
-                        <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium">${item.cat}</span></td>
-                        <td class="px-4 py-3 font-mono text-[11px] text-slate-600">${item.batch} · ${item.loc}</td>
-                        <td class="px-4 py-3">
-                          <span class="font-medium ${isExp ? 'text-rose-700' : 'text-slate-700'}">${item.exp}</span>
-                          ${isExp ? `<span class="ml-1 text-[10px] font-bold bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded">${d} hr</span>` : ''}
-                        </td>
-                        <td class="px-4 py-3 text-center">
-                          <span class="font-bold px-2.5 py-1 rounded-full ${isLow ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700'}">${item.qty} ${item.unit}</span>
-                          <div class="text-[10px] text-slate-400 mt-0.5">min ${item.minQty}</div>
-                        </td>
-                        <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
-                          <button onclick="adjustStock('${item.id}', -1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">-</button>
-                          <button onclick="adjustStock('${item.id}', 5)" class="px-2 h-7 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 font-semibold">+5</button>
-                          <button onclick="openRestockModal('${item.id}')" class="px-2.5 h-7 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-semibold">Restok</button>
-                        </td>
-                      </tr>`;
-                  }).join('')}
-                </tbody>
-              </table>
-            </div>
+            ${state.stockView === 'table' ? `
+              <div class="overflow-x-auto scroll-thin">
+                <table class="w-full text-left text-xs min-w-[760px]">
+                  <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+                    <tr>
+                      <th class="px-4 py-3">Produk & Kategori</th>
+                      <th class="px-4 py-3">Batch & ED (Urutan FEFO)</th>
+                      <th class="px-4 py-3">Lokasi / Rak</th>
+                      <th class="px-4 py-3 text-center">Total Stok</th>
+                      <th class="px-4 py-3 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${filteredGroups.map(g => {
+                      const activeBatches = g.batches.filter(b => Number(b.qty) > 0);
+                      const hiddenEmptyCnt = g.batches.length - activeBatches.length;
+                      const displayBatches = state.showEmptyBatches ? g.batches : activeBatches;
+                      const firstActiveIdx = displayBatches.findIndex(b => Number(b.qty) > 0);
+                      const restockTargetId = (activeBatches[0] || g.batches[0]).id;
+                      return `
+                        <tr class="hover:bg-slate-50/70 align-top ${g.totalQty <= 0 ? 'bg-rose-50/20' : ''}">
+                          <td class="px-4 py-3">
+                            <div class="font-bold text-slate-900">${escHtml(g.name)}</div>
+                            <div class="flex flex-wrap items-center gap-1 mt-1">
+                              <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold">${g.cat}</span>
+                              ${activeBatches.length > 0
+                                ? `<span class="px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 text-[10px] font-semibold">${activeBatches.length} batch</span>`
+                                : `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">Habis</span>`}
+                              ${(!state.showEmptyBatches && hiddenEmptyCnt > 0) ? `<span class="text-[10px] text-slate-400">(${hiddenEmptyCnt} habis)</span>` : ''}
+                            </div>
+                          </td>
+                          <td class="px-4 py-3">
+                            ${displayBatches.length === 0
+                              ? `<span class="text-[11px] text-rose-600 italic">Semua batch habis</span>`
+                              : `<div class="space-y-1.5">${displayBatches.map((b, idx) => {
+                                  const qty = Math.max(0, Number(b.qty) || 0);
+                                  const isFefoNext = idx === firstActiveIdx && qty > 0;
+                                  const ed = renderEdBadge(b, qty);
+                                  return `
+                                    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                      <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${isFefoNext ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-500'}">#${idx + 1}${isFefoNext ? ' FEFO' : ''}</span>
+                                        <span class="font-mono font-semibold text-slate-700">${b.batch || '-'}</span>
+                                        <span class="text-slate-500">ED: <strong class="${ed.isExpired || ed.isCrit30 ? 'text-rose-700' : (ed.isWarn90 ? 'text-amber-700' : 'text-slate-700')}">${b.exp || '-'}</strong></span>
+                                        ${ed.html}
+                                      </div>
+                                      <div class="flex items-center gap-1 shrink-0">
+                                        <span class="font-bold ${qty <= 0 ? 'text-slate-400' : 'text-slate-800'} mr-1">${qty} ${b.unit || g.unit}</span>
+                                        <button type="button" onclick="adjustStock('${b.id}', -1)" class="w-6 h-6 rounded bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">-</button>
+                                        <button type="button" onclick="adjustStock('${b.id}', 5)" class="px-1.5 h-6 rounded bg-teal-50 hover:bg-teal-100 text-teal-700 font-semibold">+5</button>
+                                        <button type="button" onclick="openRestockModal('${b.id}')" class="px-1.5 h-6 rounded bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-semibold">Restok</button>
+                                      </div>
+                                    </div>`;
+                                }).join('')}</div>`}
+                          </td>
+                          <td class="px-4 py-3 text-[11px] text-slate-600">${g.locs.join(', ') || '-'}</td>
+                          <td class="px-4 py-3 text-center whitespace-nowrap">
+                            <span class="font-extrabold px-2.5 py-1 rounded-full ${g.totalQty <= 0 ? 'bg-rose-100 text-rose-700' : (g.isLow ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700')}">${g.totalQty} ${g.unit}</span>
+                            <div class="text-[10px] text-slate-400 mt-1">min ${g.minQty}</div>
+                          </td>
+                          <td class="px-4 py-3 text-right whitespace-nowrap">
+                            <button type="button" onclick="openRestockModal('${restockTargetId}')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold inline-flex items-center gap-1 transition">
+                              <i data-lucide="plus" class="w-3 h-3"></i> Batch
+                            </button>
+                          </td>
+                        </tr>`;
+                    }).join('') || `<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">Tidak ada bahan/obat yang sesuai filter.</td></tr>`}
+                  </tbody>
+                </table>
+              </div>
+            ` : `
+              <div class="p-4 space-y-3 bg-slate-50/40">
+                ${filteredGroups.map(g => {
+                  const activeBatches = g.batches.filter(b => Number(b.qty) > 0);
+                  const hiddenEmptyCnt = g.batches.length - activeBatches.length;
+                  const displayBatches = state.showEmptyBatches ? g.batches : activeBatches;
+                  const firstActiveIdx = displayBatches.findIndex(b => Number(b.qty) > 0);
+                  const restockTargetId = (activeBatches[0] || g.batches[0]).id;
+                  return `
+                    <div class="bg-white rounded-2xl border ${g.totalQty <= 0 ? 'border-rose-200' : (g.isLow ? 'border-amber-200' : 'border-slate-200')} shadow-sm overflow-hidden">
+                      <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100">
+                        <div class="min-w-0">
+                          <div class="flex items-center gap-2 flex-wrap">
+                            <h3 class="text-sm font-bold text-slate-900">${escHtml(g.name)}</h3>
+                            <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold">${g.cat}</span>
+                            ${activeBatches.length > 0
+                              ? `<span class="px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 text-[10px] font-semibold">${activeBatches.length} batch aktif</span>`
+                              : `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">Habis</span>`}
+                            ${(!state.showEmptyBatches && hiddenEmptyCnt > 0) ? `<span class="text-[10px] text-slate-400">(${hiddenEmptyCnt} habis disembunyikan)</span>` : ''}
+                          </div>
+                          <div class="text-[11px] text-slate-500 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span>Lokasi/Rak: <strong class="text-slate-700">${g.locs.join(', ') || '-'}</strong></span>
+                            <span>·</span>
+                            <span>Stok min: ${g.minQty} ${g.unit}</span>
+                          </div>
+                        </div>
+                        <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                          <div class="text-left sm:text-right">
+                            <div class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">Total Keseluruhan</div>
+                            <div class="text-base font-extrabold ${g.isLow ? 'text-amber-700' : 'text-emerald-700'}">${g.totalQty} <span class="text-xs font-semibold">${g.unit}</span></div>
+                          </div>
+                          <button type="button" onclick="openRestockModal('${restockTargetId}')" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1 shrink-0 transition">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Batch
+                          </button>
+                        </div>
+                      </div>
+                      <div class="divide-y divide-slate-100">
+                        ${displayBatches.length === 0
+                          ? `<div class="px-4 py-3 text-[11px] text-rose-700 bg-rose-50/40">Semua batch sudah habis. Klik <strong>+ Batch</strong> untuk menambah stok baru dengan tanggal ED terbaru.</div>`
+                          : displayBatches.map((b, idx) => {
+                              const qty = Math.max(0, Number(b.qty) || 0);
+                              const isFefoNext = idx === firstActiveIdx && qty > 0;
+                              const ed = renderEdBadge(b, qty);
+                              return `
+                                <div class="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${ed.isExpired ? 'bg-rose-50/50' : (isFefoNext ? 'bg-teal-50/30' : '')}">
+                                  <div class="flex items-center gap-2.5 flex-wrap text-xs min-w-0">
+                                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${isFefoNext ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-500'} shrink-0">#${idx + 1}${isFefoNext ? ' FEFO' : ''}</span>
+                                    <span class="font-mono text-[11px] font-semibold text-slate-700">${b.batch || '-'}</span>
+                                    <span class="text-[11px] text-slate-500">ED: <strong class="${ed.isExpired || ed.isCrit30 ? 'text-rose-700' : (ed.isWarn90 ? 'text-amber-700' : 'text-slate-700')}">${b.exp || '-'}</strong></span>
+                                    ${ed.html}
+                                    ${b.loc ? `<span class="text-[10px] text-slate-400">· ${b.loc}</span>` : ''}
+                                  </div>
+                                  <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                                    <span class="text-xs font-bold ${qty <= 0 ? 'text-slate-400' : 'text-slate-800'} min-w-[68px] text-left sm:text-right">${qty} ${b.unit || g.unit}</span>
+                                    <div class="flex items-center gap-1">
+                                      <button type="button" onclick="adjustStock('${b.id}', -1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 text-xs">-</button>
+                                      <button type="button" onclick="adjustStock('${b.id}', 5)" class="px-2 h-7 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 font-semibold text-xs">+5</button>
+                                      <button type="button" onclick="openRestockModal('${b.id}')" class="px-2.5 h-7 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-semibold text-[11px]">Restok</button>
+                                    </div>
+                                  </div>
+                                </div>`;
+                            }).join('')}
+                      </div>
+                    </div>`;
+                }).join('') || `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-400">Tidak ada bahan/obat yang sesuai filter.</div>`}
+              </div>
+            `}
           </div>
         </div>`;
+    }
+
+    function adjustStock(id, delta) {
+      const item = state.inventory.find(i => i.id === id);
+      if (!item) return;
+      const d = Number(delta) || 0;
+      item.qty = Math.max(0, (Number(item.qty) || 0) + d);
+      renderSidebar();
+      renderView();
+      apiPost('adjustStock', { invId: item.id, delta: d, reason: 'Penyesuaian Manual' });
+      showToast(`Stok ${item.name} diperbarui menjadi ${item.qty} ${item.unit}.`, 'success');
     }
 
     function resolveInvIdByName(name) {
@@ -2686,6 +3231,20 @@
       const totalQty = matchingBatches.reduce((sum, b) => sum + Math.max(0, Number(b.qty) || 0), 0);
       const unit = matchingBatches[0].unit || '';
       return { tracked: true, qty: totalQty, needed, ok: totalQty >= needed, unit, invId: targetInvId };
+    }
+
+    function getMedStockInfo(med) {
+      if (!med) return { tracked: false, qty: 0, unit: '' };
+      const targetInvId = med.invId || resolveInvIdByName(med.name);
+      const ref = targetInvId ? state.inventory.find(i => i.id === targetInvId) : null;
+      const targetName = ref
+        ? String(ref.name || '').trim().toLowerCase()
+        : String(med.name || '').trim().toLowerCase();
+      if (!targetName) return { tracked: false, qty: 0, unit: '' };
+      const batches = state.inventory.filter(i => String(i.name || '').trim().toLowerCase() === targetName);
+      if (!batches.length) return { tracked: false, qty: 0, unit: '' };
+      const totalQty = batches.reduce((sum, b) => sum + Math.max(0, Number(b.qty) || 0), 0);
+      return { tracked: true, qty: totalQty, unit: batches[0].unit || (med.unitLabel || '') };
     }
 
     function deductLocalFefo(invId, qty, fallbackName) {
@@ -2713,25 +3272,45 @@
     function openRestockModal(id) {
       const item = state.inventory.find(i => i.id === id);
       if (!item) return;
-      openModal('Restok Batch: ' + item.name, `
+      openModal('Restok / Tambah Batch: ' + item.name, `
         <form id="restock-form" onsubmit="submitRestock(event, '${item.id}')" class="space-y-3 text-xs">
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-0.5">
             <div class="font-semibold text-slate-900">${item.name}</div>
             <div class="text-slate-500">ID: <span class="font-mono">${item.id}</span> · Batch: ${item.batch || '-'} · ED: ${item.exp || '-'} · Sisa: <strong>${item.qty} ${item.unit}</strong></div>
           </div>
-          <div>
-            <label class="block font-medium text-slate-600 mb-1">Jumlah Masuk (+ ${item.unit}) *</label>
-            <input id="rst-qty" type="number" step="any" min="1" value="10" required class="w-full border border-slate-200 rounded-lg px-3 py-2 font-semibold" />
+          <div class="space-y-1.5">
+            <label class="block font-medium text-slate-600">Pilih Metode Restok</label>
+            <label class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50">
+              <input type="radio" name="rst-mode" value="new_batch" checked onchange="document.getElementById('rst-batch-fields').classList.remove('hidden')" />
+              <span><strong>Buat batch baru</strong> (jika nomor batch / ED berbeda)</span>
+            </label>
+            <label class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50">
+              <input type="radio" name="rst-mode" value="same_batch" onchange="document.getElementById('rst-batch-fields').classList.add('hidden')" />
+              <span><strong>Tambah ke batch ini</strong> (ED sama: ${item.exp || '-'})</span>
+            </label>
           </div>
           <div>
-            <label class="block font-medium text-slate-600 mb-1">Catatan / Sumber</label>
-            <input id="rst-reason" value="Restok Supplier" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+            <label class="block font-medium text-slate-600 mb-1">Jumlah Masuk (${item.unit}) *</label>
+            <input id="rst-qty" type="number" min="1" required value="10" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
           </div>
-          <p class="text-[11px] text-slate-500">ID stok tetap sama sehingga tautan otomatis dari Master Obat / Lab / Tindakan tidak berubah. Jika tanggal ED berbeda, gunakan tombol <strong>+ Tambah Bahan</strong> dengan nama yang sama persis agar FEFO berjalan otomatis.</p>
+          <div id="rst-batch-fields" class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-medium text-slate-600 mb-1">No. Batch Baru</label>
+              <input id="rst-batch" placeholder="Misal: B-2027-01" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+            </div>
+            <div>
+              <label class="block font-medium text-slate-600 mb-1">Tanggal ED Baru *</label>
+              <input id="rst-exp" type="date" value="${item.exp || ''}" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+            </div>
+            <div class="col-span-2">
+              <label class="block font-medium text-slate-600 mb-1">Lokasi / Rak</label>
+              <input id="rst-loc" value="${item.loc || ''}" placeholder="Rak A1" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+            </div>
+          </div>
         </form>
       `, `
-        <button onclick="closeModal()" class="px-3 py-2 text-xs font-medium bg-white border border-slate-200 rounded-lg">Batal</button>
-        <button type="submit" form="restock-form" class="px-4 py-2 text-xs font-semibold bg-teal-600 text-white rounded-lg">Simpan Restok</button>
+        <button onclick="closeModal()" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Batal</button>
+        <button type="submit" form="restock-form" class="px-4 py-2 text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white rounded-lg">Simpan Restok</button>
       `);
     }
 
@@ -2739,30 +3318,134 @@
       e.preventDefault();
       const item = state.inventory.find(i => i.id === id);
       if (!item) return;
-      const qty = Math.abs(Number(document.getElementById('rst-qty').value) || 0);
-      if (qty <= 0) return;
-      const reason = document.getElementById('rst-reason').value.trim() || 'Restok Supplier';
-      item.qty = Number(item.qty) + qty;
-      closeModal();
-      renderSidebar();
-      renderView();
-      apiPost('adjustStock', { invId: id, delta: qty, reason, actor: (state.currentUser ? state.currentUser.name : ROLE_META[state.currentRole].name) });
-      showToast(`Restok +${qty} ${item.unit} untuk ${item.name} berhasil disimpan (total ${item.qty}).`, 'success');
+      const mode = document.querySelector('input[name="rst-mode"]:checked')?.value || 'new_batch';
+      const qty = Math.max(1, Number(document.getElementById('rst-qty').value) || 0);
+      if (mode === 'same_batch') {
+        item.qty = (Number(item.qty) || 0) + qty;
+        closeModal();
+        renderSidebar();
+        renderView();
+        apiPost('adjustStock', { invId: item.id, delta: qty, reason: 'Restok Batch ' + (item.batch || '-') });
+        showToast(`Stok ${item.name} ditambah +${qty} ${item.unit} (total ${item.qty}).`, 'success');
+      } else {
+        const exp = document.getElementById('rst-exp').value || item.exp || '';
+        const batch = document.getElementById('rst-batch').value.trim() || ('B-' + Date.now().toString().slice(-5));
+        const loc = document.getElementById('rst-loc').value.trim() || item.loc || '-';
+        const newItem = {
+          id: 'INV' + Date.now(),
+          name: item.name,
+          cat: item.cat,
+          unit: item.unit,
+          qty,
+          minQty: Number(item.minQty) || 0,
+          batch,
+          loc,
+          exp,
+        };
+        state.inventory.push(newItem);
+        closeModal();
+        renderSidebar();
+        renderView();
+        apiPost('addStock', newItem);
+        showToast(`Batch baru ${newItem.batch} (${qty} ${newItem.unit}, ED ${exp || '-'}) ditambahkan.`, 'success');
+      }
     }
 
-    function adjustStock(id, delta) {
-      const item = state.inventory.find(i => i.id === id);
-      if (!item) return;
-      item.qty = Math.max(0, item.qty + delta);
-      renderSidebar();
-      renderView();
-      apiPost('adjustStock', { invId: id, delta, reason: 'Penyesuaian Manual', actor: (state.currentUser ? state.currentUser.name : ROLE_META[state.currentRole].name) });
-      showToast(`Stok ${item.name} diperbarui menjadi ${item.qty} ${item.unit}.`, 'success');
+    function onSelectStockPreset(val) {
+      const nameEl = document.getElementById('stk-name');
+      const catEl = document.getElementById('stk-cat');
+      const unitEl = document.getElementById('stk-unit');
+      const minEl = document.getElementById('stk-min');
+      const locEl = document.getElementById('stk-loc');
+      const hintEl = document.getElementById('stk-merge-hint');
+      if (!nameEl) return;
+      if (!val || val === '__manual__') {
+        nameEl.value = '';
+        nameEl.readOnly = false;
+        nameEl.focus();
+        if (hintEl) hintEl.classList.add('hidden');
+        return;
+      }
+      const list = window._stockPresets || [];
+      const preset = list.find(x => x.key === val);
+      if (!preset) return;
+      nameEl.value = preset.name;
+      nameEl.readOnly = true;
+      if (catEl) catEl.value = preset.cat;
+      if (unitEl) unitEl.value = preset.unit;
+      if (minEl) minEl.value = preset.minQty;
+      if (locEl && preset.loc) locEl.value = preset.loc;
+      if (hintEl) {
+        if (preset.existing) {
+          hintEl.textContent = `Otomatis tergabung ke kartu FEFO "${preset.name}" (total saat ini: ${preset.totalQty} ${preset.unit}).`;
+          hintEl.classList.remove('hidden');
+        } else {
+          hintEl.textContent = `Nama disamakan persis dengan Master agar pemotongan otomatis & FEFO akurat.`;
+          hintEl.classList.remove('hidden');
+        }
+      }
     }
 
     function openAddStockModal() {
-      openModal('Tambah Bahan / Batch Baru', `
+      const seen = new Set();
+      const existingOpts = [];
+      const medOpts = [];
+      const labOpts = [];
+      const presets = [];
+
+      // 1. Produk yang sudah ada di Stok Bahan (BHP Gigi / Obat / Reagen)
+      const invGroups = {};
+      state.inventory.forEach(i => {
+        const k = String(i.name || '').trim().toLowerCase();
+        if (!k) return;
+        if (!invGroups[k]) invGroups[k] = { name: i.name, cat: i.cat || 'BHP Gigi', unit: i.unit || 'pcs', minQty: Number(i.minQty) || 5, loc: i.loc || 'Rak A-2', totalQty: 0 };
+        invGroups[k].totalQty += Math.max(0, Number(i.qty) || 0);
+      });
+      Object.entries(invGroups).sort((a, b) => a[1].name.localeCompare(b[1].name)).forEach(([k, g]) => {
+        seen.add(k);
+        const key = 'inv:' + k;
+        presets.push({ key, name: g.name, cat: g.cat, unit: g.unit, minQty: g.minQty, loc: g.loc, existing: true, totalQty: g.totalQty });
+        const safeKey = String(key).replace(/"/g, '&quot;');
+        existingOpts.push(`<option value="${safeKey}">${g.name} (${g.cat} · Total ${g.totalQty} ${g.unit})</option>`);
+      });
+
+      // 2. Master Obat (yang belum ada di Stok Bahan)
+      (MEDICINE_MASTER || []).forEach(m => {
+        const k = String(m.name || '').trim().toLowerCase();
+        if (!k || seen.has(k)) return;
+        seen.add(k);
+        const key = 'med:' + k;
+        const unit = m.unitLabel || 'tablet';
+        presets.push({ key, name: m.name, cat: 'Obat', unit, minQty: 10, loc: 'Rak Obat', existing: false, totalQty: 0 });
+        const safeKey = String(key).replace(/"/g, '&quot;');
+        medOpts.push(`<option value="${safeKey}">${m.name} (${unit})</option>`);
+      });
+
+      // 3. Master Reagen Lab (yang belum ada di Stok Bahan)
+      (LAB_MASTER || []).forEach(l => {
+        const k = String(l.name || '').trim().toLowerCase();
+        if (!k || seen.has(k)) return;
+        seen.add(k);
+        const key = 'lab:' + k;
+        presets.push({ key, name: l.name, cat: 'Reagen Lab', unit: 'tes', minQty: 10, loc: 'Kulkas Lab', existing: false, totalQty: 0 });
+        const safeKey = String(key).replace(/"/g, '&quot;');
+        labOpts.push(`<option value="${safeKey}">${l.name} (Reagen Lab)</option>`);
+      });
+
+      window._stockPresets = presets;
+
+      openModal('Tambah Bahan / Stok Masuk (Master)', `
         <form id="add-stock-form" onsubmit="submitNewStock(event)" class="space-y-3 text-xs">
+          <div>
+            <label class="block font-medium text-slate-600 mb-1">Pilih dari Master / Stok Ada</label>
+            <select id="stk-preset" onchange="onSelectStockPreset(this.value)" class="w-full border border-teal-200 bg-teal-50/40 rounded-lg px-3 py-2 font-medium text-slate-800 outline-none focus:ring-2 focus:ring-teal-500">
+              <option value="__manual__">+ Ketik nama bahan baru (di luar Master)</option>
+              ${existingOpts.length ? `<optgroup label="Stok Terdaftar (Tambah Batch Baru)">${existingOpts.join('')}</optgroup>` : ''}
+              ${medOpts.length ? `<optgroup label="Master Obat">${medOpts.join('')}</optgroup>` : ''}
+              ${labOpts.length ? `<optgroup label="Master Reagen Lab">${labOpts.join('')}</optgroup>` : ''}
+            </select>
+            <div id="stk-merge-hint" class="hidden mt-1.5 text-[11px] text-teal-700 bg-teal-50 border border-teal-100 rounded-lg px-2.5 py-1.5"></div>
+          </div>
           <div>
             <label class="block font-medium text-slate-600 mb-1">Nama Bahan / Obat *</label>
             <input id="stk-name" required placeholder="Contoh: Bonding Agent 5ml" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
@@ -2783,12 +3466,12 @@
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block font-medium text-slate-600 mb-1">Stok Awal *</label>
-              <input id="stk-qty" type="number" required value="10" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+              <label class="block font-medium text-slate-600 mb-1">Stok Masuk / Awal *</label>
+              <input id="stk-qty" type="number" min="1" required value="10" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
             </div>
             <div>
               <label class="block font-medium text-slate-600 mb-1">Stok Minimum *</label>
-              <input id="stk-min" type="number" required value="5" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+              <input id="stk-min" type="number" min="0" required value="5" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
             </div>
           </div>
           <div class="grid grid-cols-3 gap-2">
@@ -2814,13 +3497,20 @@
 
     function submitNewStock(e) {
       e.preventDefault();
+      const name = document.getElementById('stk-name').value.trim();
+      const qty = Math.max(1, Number(document.getElementById('stk-qty').value) || 0);
+      const minQty = Math.max(0, Number(document.getElementById('stk-min').value) || 0);
+      if (!name) {
+        showToast('Nama bahan / obat wajib diisi.', 'error');
+        return;
+      }
       state.inventory.push({
         id: 'INV' + Date.now(),
-        name: document.getElementById('stk-name').value.trim(),
+        name,
         cat: document.getElementById('stk-cat').value,
-        unit: document.getElementById('stk-unit').value.trim(),
-        qty: Number(document.getElementById('stk-qty').value),
-        minQty: Number(document.getElementById('stk-min').value),
+        unit: document.getElementById('stk-unit').value.trim() || 'pcs',
+        qty,
+        minQty,
         batch: document.getElementById('stk-batch').value.trim() || '-',
         loc: document.getElementById('stk-loc').value.trim() || '-',
         exp: document.getElementById('stk-exp').value,
@@ -2936,12 +3626,9 @@
               <div><label class="block font-medium text-slate-600 mb-1">Max Normal</label><input id="mst-max" type="number" step="0.1" value="${ex ? ex.max : 100}" class="w-full border border-slate-200 rounded-lg px-2 py-2" /></div>
             </div>
             <div class="grid grid-cols-3 gap-2">
-              <div class="col-span-2">
-                <label class="block font-medium text-slate-600 mb-1">Reagen / Strip Stok (Auto-Potong)</label>
-                <select id="mst-inv-id" class="w-full border border-slate-200 rounded-lg px-2 py-2 bg-white">
-                  <option value="">-- Tidak terhubung --</option>
-                  ${state.inventory.map(i => `<option value="${i.id}" ${(ex && ex.invId===i.id)?'selected':''}>${i.id} — ${i.name} (sisa ${i.qty} ${i.unit})</option>`).join('')}
-                </select>
+              <div class="col-span-2 flex items-center">
+                <input type="hidden" id="mst-inv-id" value="${(ex && ex.invId) ? ex.invId : ''}" />
+                <p class="text-[10px] text-teal-700 bg-teal-50/70 border border-teal-100 rounded-lg px-2.5 py-2 w-full">Stok reagen dipotong otomatis berdasarkan nama yang sama di <strong>Stok Bahan</strong>.</p>
               </div>
               <div>
                 <label class="block font-medium text-slate-600 mb-1">Pakai/Tes</label>
@@ -2972,13 +3659,8 @@
               </div>
             </div>
             <p class="text-[10px] text-slate-500">Isi <strong>1</strong> pada kolom <em>Isi / Strip</em> untuk obat non-strip (mis. botol/tube). Kosongkan Harga Ecer agar dihitung otomatis dari Harga ÷ Isi/Strip.</p>
-            <div>
-              <label class="block font-medium text-slate-600 mb-1">Hubungkan ke Stok Gudang (Auto-Potong)</label>
-              <select id="mst-inv-id" class="w-full border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
-                <option value="">-- Tidak terhubung --</option>
-                ${state.inventory.map(i => `<option value="${i.id}" ${(ex && ex.invId===i.id)?'selected':''}>${i.id} — ${i.name} (sisa ${i.qty} ${i.unit})</option>`).join('')}
-              </select>
-            </div>` : ''}
+            <input type="hidden" id="mst-inv-id" value="${(ex && ex.invId) ? ex.invId : ''}" />
+            <p class="text-[10px] text-teal-700 bg-teal-50/70 border border-teal-100 rounded-lg px-2.5 py-1.5">Stok obat dipotong otomatis (Auto-FEFO) berdasarkan nama yang sama di <strong>Stok Bahan</strong>.</p>` : ''}
         </form>
       `, `
         <button onclick="closeModal()" class="px-3 py-2 text-xs font-medium bg-white border border-slate-200 rounded-lg">Batal</button>
@@ -3096,7 +3778,7 @@
                 ${!getApiUrl() ? `
                   <div class="flex items-center gap-1.5 text-[11px] text-slate-500">
                     <span>Uji demo paket:</span>
-                    ${['basic','professional','enterprise'].map(t => `<button type="button" onclick="state.clinic.licenseTier='${t}'; renderSidebar(); renderView(); showToast('Pratinjau paket diubah ke ${t.toUpperCase()}', 'success');" class="px-2 py-0.5 rounded font-semibold border ${state.clinic.licenseTier===t ? 'bg-teal-600 text-white border-teal-600' : 'bg-white text-slate-600 border-slate-200'}">${t}</button>`).join('')}
+                    ${['basic','professional'].map(t => `<button type="button" onclick="state.clinic.licenseTier='${t}'; renderSidebar(); renderView(); showToast('Pratinjau paket diubah ke ${t.toUpperCase()}', 'success');" class="px-2 py-0.5 rounded font-semibold border ${state.clinic.licenseTier===t ? 'bg-teal-600 text-white border-teal-600' : 'bg-white text-slate-600 border-slate-200'}">${t}</button>`).join('')}
                   </div>
                 ` : `
                   <div class="text-[11px] text-slate-500">Masa aktif: <strong class="text-slate-800">${state.clinic.licenseExpiry || 'Seumur Hidup'}</strong></div>
@@ -3175,7 +3857,140 @@
               </table>
             </div>
           </div>
+
+          ${state.currentRole === 'owner' ? `
+          <!-- Perawatan & Arsip Database (Khusus Owner) -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Perawatan &amp; Arsip Database</h3>
+                <p class="text-[11px] text-slate-500 mt-0.5">Pindahkan kunjungan <b>sudah lunas</b>, invoice, dan log stok lama ke tab arsip tahunan (<code>Visits_YYYY</code>, <code>Invoices_YYYY</code>, <code>InventoryLogs_YYYY</code>) agar aplikasi tetap cepat.</p>
+              </div>
+              <span class="self-start sm:self-center text-[10px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 uppercase">Khusus Owner</span>
+            </div>
+            <div class="p-5 flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+              <div class="flex items-center gap-2 text-xs">
+                <label for="archive-days-select" class="text-slate-600 font-medium whitespace-nowrap">Arsipkan data lebih dari:</label>
+                <select id="archive-days-select" class="px-3 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-800 bg-white">
+                  <option value="365" selected>1 tahun (365 hari)</option>
+                  <option value="730">2 tahun (730 hari)</option>
+                  <option value="180">6 bulan (180 hari)</option>
+                </select>
+              </div>
+              <button onclick="runArchiveOldData()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold whitespace-nowrap transition">
+                Arsipkan Data Lama
+              </button>
+            </div>
+          </div>
+          ` : ''}
         </div>`;
+    }
+
+    function renderActivationGate() {
+      const clinicName = escHtml(state.clinic.name || 'Klinik Anda');
+      const waMsg = encodeURIComponent(`Halo admin DentaCare, masa uji coba 14 hari ${state.clinic.name || ''} sudah selesai. Saya ingin aktivasi kode paket (Basic / Professional).`);
+      return `
+        <div class="max-w-lg mx-auto my-8 bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 text-center">
+          <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-2xl font-bold">🔑</div>
+          <h2 class="text-lg font-bold text-slate-900">Masa Uji Coba 14 Hari Berakhir</h2>
+          <p class="text-xs text-slate-500 mt-1.5 mb-5">Terima kasih telah mencoba DentaCare di <b>${clinicName}</b>. Masukkan kode aktivasi paket <b>Basic</b> atau <b>Professional</b> untuk melanjutkan pemakaian permanen.</p>
+          <div class="text-left space-y-3">
+            <div>
+              <label for="gate-license-code" class="block text-[11px] font-semibold text-slate-700 mb-1">Kode Aktivasi Paket</label>
+              <input id="gate-license-code" type="text" placeholder="DC-PRO-XXXX-XXXX atau DC-BAS-XXXX-XXXX" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+            <button onclick="submitLicenseActivation('gate-license-code')" class="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold transition">Aktifkan Paket Sekarang</button>
+            <a href="https://wa.me/6289693400357?text=${waMsg}" target="_blank" rel="noopener" class="block w-full py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold text-center transition">Pesan Kode Paket via WhatsApp (0896-9340-0357)</a>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-4">Seluruh data pasien &amp; transaksi Anda tetap aman tersimpan di Google Sheets.</p>
+        </div>`;
+    }
+
+    function openActivationModal() {
+      const html = `
+        <div class="space-y-3">
+          <p class="text-xs text-slate-600">Masukkan kode aktivasi paket dari penjual (<b>DC-BAS-XXXX-XXXX</b> untuk Basic atau <b>DC-PRO-XXXX-XXXX</b> untuk Professional).</p>
+          <input id="modal-license-code" type="text" placeholder="DC-PRO-XXXX-XXXX" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          <div class="flex gap-2 justify-end pt-1">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">Batal</button>
+            <button onclick="submitLicenseActivation('modal-license-code')" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold">Aktifkan</button>
+          </div>
+        </div>`;
+      if (typeof openModal === 'function') openModal('Aktivasi Kode Paket', html);
+    }
+
+    async function submitLicenseActivation(inputId) {
+      const el = document.getElementById(inputId);
+      const code = String((el && el.value) || '').trim().toUpperCase();
+      if (!code) {
+        showToast('Masukkan kode aktivasi terlebih dahulu.', 'warning');
+        return;
+      }
+      if (!getApiUrl()) {
+        if (code === 'DC-BAS-DEMO-2026' || code === 'DC-PRO-DEMO-2026') {
+          const tier = code.startsWith('DC-BAS-') ? 'basic' : 'professional';
+          state.clinic.licenseMode = 'active';
+          state.clinic.licenseTier = tier;
+          state.clinic.needsActivation = false;
+          state.clinic.trialExpired = false;
+          if (typeof closeModal === 'function') closeModal();
+          renderSidebar();
+          renderView();
+          showToast(`Mode Demo: paket ${tier.toUpperCase()} diaktifkan.`, 'success');
+          return;
+        }
+        showToast('Mode Demo: coba DC-BAS-DEMO-2026 atau DC-PRO-DEMO-2026.', 'info');
+        return;
+      }
+      const res = await apiPost('activateLicense', { code });
+      if (!res || !res.ok) {
+        showToast((res && res.error) || 'Kode aktivasi tidak valid.', 'error');
+        return;
+      }
+      state.clinic.licenseMode = 'active';
+      state.clinic.licenseTier = res.tier;
+      state.clinic.needsActivation = false;
+      state.clinic.trialExpired = false;
+      if (typeof closeModal === 'function') closeModal();
+      renderSidebar();
+      renderView();
+      showToast(res.message || `Paket ${res.tier.toUpperCase()} berhasil diaktifkan!`, 'success');
+    }
+
+    async function runArchiveOldData() {
+      if (state.currentRole !== 'owner') {
+        showToast('Hanya Owner yang dapat mengarsipkan data lama.', 'error');
+        return;
+      }
+      const sel = document.getElementById('archive-days-select');
+      const days = Number((sel && sel.value) || 365);
+      const label = days === 730 ? '2 tahun' : (days === 180 ? '6 bulan' : '1 tahun');
+      if (!confirm(`Arsipkan seluruh data yang lebih dari ${label} ke tab tahunan?
+
+Kunjungan yang belum lunas TIDAK akan dipindahkan.
+Sebaiknya dijalankan di luar jam sibuk klinik.`)) {
+        return;
+      }
+      if (!getApiUrl()) {
+        showToast('Mode Demo: fitur arsip aktif saat terhubung ke Google Sheets live.', 'info');
+        return;
+      }
+      showToast('Mengarsipkan data lama ke tab tahunan...', 'info');
+      const res = await apiPost('archiveOldData', { days });
+      if (!res || !res.ok) {
+        showToast((res && res.error) || 'Gagal mengarsipkan data lama.', 'error');
+        return;
+      }
+      const a = res.archived || {};
+      const total = Number(a.visits || 0) + Number(a.invoices || 0) + Number(a.logs || 0);
+      if (total === 0) {
+        showToast(`Tidak ada data lebih dari ${label} untuk diarsipkan.`, 'info');
+      } else {
+        const tabsStr = (res.tabs && res.tabs.length) ? ' → Tab: ' + res.tabs.join(', ') : '';
+        showToast(`Berhasil arsip: ${a.visits || 0} kunjungan, ${a.invoices || 0} invoice, ${a.logs || 0} log${tabsStr}.`, 'success');
+      }
+      await syncFromServer();
+      renderView();
     }
 
     function openEditUserModal(id) {
@@ -3201,7 +4016,7 @@
             <label class="block font-medium text-slate-600 mb-1">Peran</label>
             <select id="eusr-role" class="w-full border border-slate-200 rounded-lg px-3 py-2 bg-white">
               <option value="dokter" ${u.role==='dokter'?'selected':''}>Dokter Gigi</option>
-              <option value="perawat" ${u.role==='perawat'?'selected':''}>Perawat / Analis Lab</option>
+              <option value="perawat" ${u.role==='perawat'?'selected':''}>Perawat Gigi / TGM & Lab</option>
               <option value="kasir" ${u.role==='kasir'?'selected':''}>Resepsionis / Kasir</option>
               <option value="owner" ${u.role==='owner'?'selected':''}>Owner / Admin</option>
             </select>
@@ -3316,7 +4131,7 @@
             <label class="block font-medium text-slate-600 mb-1">Peran</label>
             <select id="usr-role" class="w-full border border-slate-200 rounded-lg px-3 py-2 bg-white">
               <option value="dokter">Dokter Gigi</option>
-              <option value="perawat">Perawat / Analis Lab</option>
+              <option value="perawat">Perawat Gigi / TGM & Lab</option>
               <option value="kasir">Resepsionis / Kasir</option>
               <option value="owner">Owner / Admin</option>
             </select>
