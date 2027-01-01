@@ -2,7 +2,7 @@
  * DentaCare — Service Worker (sw.js)
  * Syarat installable PWA (Android/Desktop) & siap dibungkus menjadi APK lewat PWABuilder.
  */
-const CACHE_NAME = 'dentacare-shell-v32';
+const CACHE_NAME = 'dentacare-shell-v41';
 const APP_SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', (event) => {

@@ -53,6 +53,7 @@
     .scroll-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
     .scroll-thin::-webkit-scrollbar-track { background: transparent; }
   </style>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body class="min-h-screen antialiased selection:bg-teal-100 selection:text-teal-900">
   <!-- Login Screen (Autentikasi Asli Server-Side GAS / Demo Lokal) -->
@@ -62,8 +63,8 @@
         <div class="w-12 h-12 rounded-2xl bg-white/15 backdrop-blur flex items-center justify-center mx-auto mb-3">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-7 h-7 text-white" aria-hidden="true"><path d="M7.5 2.5C5 2.5 3.5 4.4 3.5 7.2c0 2.1.8 3.8 1.5 5.6.7 1.8 1 4.1 1.4 6.2.2 1.2.9 2.5 2 2.5 1 0 1.4-1.2 1.8-2.6.4-1.4.8-2.9 1.8-2.9s1.4 1.5 1.8 2.9c.4 1.4.8 2.6 1.8 2.6 1.1 0 1.8-1.3 2-2.5.4-2.1.7-4.4 1.4-6.2.7-1.8 1.5-3.5 1.5-5.6 0-2.8-1.5-4.7-4-4.7-1.7 0-3 .9-4.5.9s-2.8-.9-4.5-.9Z"/></svg>
         </div>
-        <h1 id="login-clinic-name" class="text-lg font-bold leading-tight">Klinik Gigi Senyum Sehat</h1>
-        <p id="login-clinic-addr" class="text-xs text-teal-100 mt-1">Jl. Utama Klinik No. 10</p>
+        <h1 id="login-clinic-name" class="text-lg font-bold leading-tight">DentaCare</h1>
+        <p id="login-clinic-addr" class="text-xs text-teal-100 mt-1">Menghubungkan ke server klinik...</p>
       </div>
       <form onsubmit="handleLoginSubmit(event)" class="p-6 space-y-4">
         <div>
@@ -78,7 +79,7 @@
         <button id="login-submit-btn" type="submit" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm py-2.5 rounded-xl transition shadow-sm flex items-center justify-center gap-2">
           <i data-lucide="log-in" class="w-4 h-4"></i> Masuk ke Aplikasi
         </button>
-        <div id="login-demo-hint" class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 space-y-1">
+        <div id="login-demo-hint" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 space-y-1">
           <div class="font-semibold">Akun Demo / Awal (PIN: <span class="font-mono">1234</span>):</div>
           <div class="flex flex-wrap gap-1.5 pt-0.5">
             <button type="button" onclick="quickFillLogin('owner')" class="px-2 py-0.5 rounded bg-white border border-amber-200 hover:bg-amber-100 font-mono">owner</button>
@@ -220,7 +221,13 @@
     // Isi DEFAULT_API_URL dengan URL /exec hasil deploy Kode.gs jika ingin
     // langsung terhubung permanen tanpa input lewat tombol di header.
     // =========================================================================
-    const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycby1bmqT3No7hn8s3Vg_cPaGzYxE6mTF7FEIiz1i2zNgvdm7rzNckH7MrR6ipcpAKpAW/exec';
+    const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxJ_FlEXOAiwc0GOuosgfJjSGQZq5UO474iHW-ARXpwiQdAqxyL_UhxJCRGVk47nKwm/exec';
+    const CLINIC_CODE = new URLSearchParams(location.search).get('clinic')
+     || localStorage.getItem('dentacare_clinic_code') || '';
+    if (CLINIC_CODE) {
+     localStorage.setItem('dentacare_clinic_code', CLINIC_CODE);
+    }
+
     const API_STORAGE_KEY = 'dentacare_gas_api_url';
 
     function getApiUrl() {
@@ -378,7 +385,7 @@
         const res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action, payload, token: state.sessionToken || '' }),
+          body: JSON.stringify({ action, payload, token: state.sessionToken || '',clinicCode: CLINIC_CODE, }),
         });
         const data = await res.json();
         if (data.unauthorized) {
@@ -606,8 +613,8 @@
       sessionToken: '',
       currentUser: null,
       clinic: {
-        name: 'Klinik Gigi Senyum Sehat',
-        address: 'Jl. Utama Klinik No. 10',
+        name: 'DentaCare',
+        address: '',
         phone: '081200001234',
         footer: 'Terima kasih atas kepercayaan Anda. Semoga senyum selalu sehat!',
         licenseTier: 'professional',
@@ -635,6 +642,7 @@
       commissionPctTgm: (() => { try { const v = Number(localStorage.getItem('dentacare_comm_pct_tgm')); return (!isNaN(v) && v >= 0 && v <= 100 && localStorage.getItem('dentacare_comm_pct_tgm') !== null) ? v : 25; } catch (e) { return 25; } })(),
       commissionDoctor: 'all',
       selectedToothStatus: 'karies',
+      selectedToothNum: '',
       stockFilter: 'all',
       stockSearch: '',
       showEmptyBatches: false,
@@ -642,6 +650,7 @@
       hasMoreHistory: false,
       omittedVisits: 0,
       omittedInvoices: 0,
+      revChartScope: 'today',
       stockCat: 'all',
       stockView: 'table',
       masterTab: 'service',
@@ -768,6 +777,18 @@
     // UTILITIES
     // =========================================================================
     const rp = (n) => 'Rp ' + (Number(n) || 0).toLocaleString('id-ID');
+    const formatRupiahInput = (val) => {
+      const digits = String(val ?? '').replace(/\D/g, '');
+      return digits ? Number(digits).toLocaleString('id-ID') : '';
+    };
+    const parseRupiah = (val) => {
+      const digits = String(val ?? '').replace(/\D/g, '');
+      return digits ? Number(digits) : 0;
+    };
+    const handleRupiahInput = (el) => {
+      if (!el) return;
+      el.value = formatRupiahInput(el.value);
+    };
     const getPatient = (id) => state.patients.find(p => p.id === id) || { name: '-', rm: '-', phone: '-', allergy: '-' };
     const getLab = (id) => LAB_MASTER.find(l => l.id === id);
 
@@ -957,23 +978,23 @@
         return;
       }
 
-      switch (state.activeView) {
-        case 'dashboard': container.innerHTML = renderDashboard(); initDashboardCharts(); break;
-        case 'pendaftaran': container.innerHTML = renderPendaftaran(); updateOldPatientMatches(); break;
-        case 'pemeriksaan': container.innerHTML = renderPemeriksaan(); break;
-        case 'tindakan': container.innerHTML = renderTindakan(); break;
-        case 'kasir': container.innerHTML = renderKasir(); break;
-        case 'stok': container.innerHTML = renderStok(); break;
-        case 'master': container.innerHTML = renderMaster(); break;
-        case 'akun': container.innerHTML = renderAkun(); break;
-      }
+      let trialBanner = '';
       if (state.clinic.licenseMode === 'trial' && !state.clinic.needsActivation) {
         const days = Number(state.clinic.trialDaysLeft ?? 14);
-        const banner = `<div class="mb-4 px-4 py-2.5 rounded-xl border ${days <= 3 ? 'bg-rose-50 border-rose-200 text-rose-900' : 'bg-amber-50 border-amber-200 text-amber-900'} flex flex-wrap items-center justify-between gap-2 text-xs">
+        trialBanner = `<div class="mb-4 px-4 py-2.5 rounded-xl border ${days <= 3 ? 'bg-rose-50 border-rose-200 text-rose-900' : 'bg-amber-50 border-amber-200 text-amber-900'} flex flex-wrap items-center justify-between gap-2 text-xs">
           <span><strong>Masa Uji Coba Gratis:</strong> sisa <b>${days} hari</b> (akses penuh seluruh fitur). Setelah 14 hari, masukkan kode paket <b>Basic</b> atau <b>Professional</b>.</span>
           <button onclick="openActivationModal()" class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-semibold whitespace-nowrap">Masukkan Kode Paket</button>
         </div>`;
-        container.innerHTML = banner + container.innerHTML;
+      }
+      switch (state.activeView) {
+        case 'dashboard': container.innerHTML = trialBanner + renderDashboard(); initDashboardCharts(); break;
+        case 'pendaftaran': container.innerHTML = trialBanner + renderPendaftaran(); updateOldPatientMatches(); break;
+        case 'pemeriksaan': container.innerHTML = trialBanner + renderPemeriksaan(); break;
+        case 'tindakan': container.innerHTML = trialBanner + renderTindakan(); break;
+        case 'kasir': container.innerHTML = trialBanner + renderKasir(); break;
+        case 'stok': container.innerHTML = trialBanner + renderStok(); break;
+        case 'master': container.innerHTML = trialBanner + renderMaster(); break;
+        case 'akun': container.innerHTML = trialBanner + renderAkun(); break;
       }
       if (window.lucide) lucide.createIcons();
     }
@@ -984,10 +1005,11 @@
     function renderDashboard() {
       const todayVisits = state.visits.filter(v => v.date === TODAY);
       const activeQueue = todayVisits.filter(v => v.status !== 'selesai');
-      const todayInvoices = state.invoices.filter(inv => inv.date === TODAY);
-      const revDental = todayInvoices.reduce((s, i) => s + i.dentalTotal, 0);
-      const revLab = todayInvoices.reduce((s, i) => s + i.labTotal, 0);
-      const revMed = todayInvoices.reduce((s, i) => s + i.medTotal, 0);
+      const todayInvoices = state.invoices.filter(inv => String(inv.date || '').slice(0, 10) === TODAY);
+      const revInvoices = state.revChartScope === 'all' ? state.invoices : todayInvoices;
+      const revDental = revInvoices.reduce((s, i) => s + (Number(i.dentalTotal) || 0), 0);
+      const revLab = revInvoices.reduce((s, i) => s + (Number(i.labTotal) || 0), 0);
+      const revMed = revInvoices.reduce((s, i) => s + (Number(i.medTotal) || 0), 0);
       const revTotal = revDental + revLab + revMed;
 
       const lowStock = state.inventory.filter(i => Number(i.qty) <= Number(i.minQty));
@@ -1046,7 +1068,7 @@
                   <p class="text-xs text-slate-500">Jumlah kunjungan pasien aktual per hari</p>
                 </div>
                 ${getTierRules().csv ? `<button onclick="exportReportCsv()" class="text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 shrink-0">
-                  <i data-lucide="download" class="w-3.5 h-3.5"></i> Ekspor CSV
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i> Export Excel
                 </button>` : ''}
               </div>
               <div class="relative h-64">
@@ -1055,10 +1077,21 @@
             </div>
 
             <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
-              <h2 class="text-sm font-bold text-slate-900">Komposisi Pendapatan</h2>
-              <p class="text-xs text-slate-500 mb-3">Tindakan Gigi, Lab Kimia Darah & Obat</p>
-              <div class="relative h-48 flex-1">
-                <canvas id="revChart"></canvas>
+              <div class="flex items-start justify-between gap-2 mb-1">
+                <div>
+                  <h2 class="text-sm font-bold text-slate-900">Komposisi Pendapatan</h2>
+                  <p class="text-xs text-slate-500">Tindakan Gigi, Lab &amp; Obat</p>
+                </div>
+                <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-[10px] font-semibold shrink-0">
+                  <button onclick="state.revChartScope='today'; renderView()" class="px-2 py-1 rounded-md ${state.revChartScope!=='all'?'bg-white text-teal-700 shadow-sm':'text-slate-500'}">Hari Ini</button>
+                  <button onclick="state.revChartScope='all'; renderView()" class="px-2 py-1 rounded-md ${state.revChartScope==='all'?'bg-white text-teal-700 shadow-sm':'text-slate-500'}">Semua</button>
+                </div>
+              </div>
+              <div class="relative h-52 w-full my-2">
+                ${revTotal > 0 ? '<canvas id="revChart"></canvas>' : `<div class="h-full flex flex-col items-center justify-center text-center rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4">
+                  <div class="text-xs font-semibold text-slate-600">Belum ada transaksi ${state.revChartScope==='all'?'tercatat':'hari ini'}</div>
+                  ${state.revChartScope!=='all' && state.invoices.length ? `<button onclick="state.revChartScope='all'; renderView()" class="mt-2 px-3 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-semibold">Lihat Semua Transaksi</button>` : ''}
+                </div>`}
               </div>
               <div class="mt-3 pt-3 border-t border-slate-100 space-y-1.5 text-xs">
                 <div class="flex justify-between"><span class="text-slate-500">Tindakan Gigi</span><span class="font-semibold text-slate-800">${rp(revDental)}</span></div>
@@ -1163,6 +1196,7 @@
     }
 
     function initDashboardCharts() {
+      if (typeof Chart === 'undefined') return;
       const monthsId = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
       const baseDate = new Date(TODAY + 'T00:00:00');
       const trendLabels = [];
@@ -1203,13 +1237,16 @@
         });
       }
 
-      const todayInvoices = state.invoices.filter(inv => inv.date === TODAY);
-      const revDental = todayInvoices.reduce((s, i) => s + i.dentalTotal, 0) || 1;
-      const revLab = todayInvoices.reduce((s, i) => s + i.labTotal, 0);
-      const revMed = todayInvoices.reduce((s, i) => s + i.medTotal, 0);
+      const revInvoices = state.revChartScope === 'all'
+        ? state.invoices
+        : state.invoices.filter(inv => String(inv.date || '').slice(0, 10) === TODAY);
+      const revDental = revInvoices.reduce((s, i) => s + (Number(i.dentalTotal) || 0), 0);
+      const revLab = revInvoices.reduce((s, i) => s + (Number(i.labTotal) || 0), 0);
+      const revMed = revInvoices.reduce((s, i) => s + (Number(i.medTotal) || 0), 0);
+      const revTotal = revDental + revLab + revMed;
 
       const rCtx = document.getElementById('revChart');
-      if (rCtx) {
+      if (rCtx && revTotal > 0) {
         revChartInstance = new Chart(rCtx, {
           type: 'doughnut',
           data: {
@@ -2019,11 +2056,56 @@
       const lowerRight = ['48','47','46','45','44','43','42','41'];
       const lowerLeft  = ['31','32','33','34','35','36','37','38'];
 
-      const renderToothRow = (arr) => arr.map(num => {
+      const renderToothSvg = (num, st) => {
+        const d = Number(String(num)[1]) || 1;
+        const isUpper = ['1','2'].includes(String(num)[0]);
+        const palette = {
+          sehat:   { fill: '#ffffff', stroke: '#64748b', root: '#f8fafc', extra: '' },
+          karies:  { fill: '#fef3c7', stroke: '#d97706', root: '#fffbeb', extra: '<circle cx="16" cy="24" r="3.4" fill="#92400e"/>' },
+          sisa:    { fill: '#ffe4e6', stroke: '#e11d48', root: '#fecdd3', extra: '<path d="M9 19 L14 23 L18 19 L23 23" stroke="#be123c" stroke-width="1.8" fill="none"/>' },
+          tambal:  { fill: '#e0f2fe', stroke: '#0284c7', root: '#f0f9ff', extra: '<rect x="11" y="21" width="10" height="5.5" rx="2" fill="#0284c7"/>' },
+          bengkak: { fill: '#ffedd5', stroke: '#ea580c', root: '#fed7aa', extra: '<ellipse cx="16" cy="15.5" rx="11" ry="3.2" fill="#fb923c" opacity="0.65"/>' },
+          hilang:  { fill: '#f1f5f9', stroke: '#94a3b8', root: '#f1f5f9', extra: '<path d="M7 10 L25 32 M25 10 L7 32" stroke="#64748b" stroke-width="2.2" stroke-linecap="round"/>' },
+        };
+        const pal = palette[st] || palette.sehat;
+        const dash = st === 'hilang' ? 'stroke-dasharray="2.5,2"' : '';
+        const op = st === 'hilang' ? 'opacity="0.65"' : '';
+        let shapes = '';
+        if (st === 'sisa') {
+          shapes = `<path d="M9 17 L11 4 C11.5 2.5 13.5 2.5 14 4 L15.5 13 L16.5 13 L18 4 C18.5 2.5 20.5 2.5 21 4 L23 17 Z" fill="${pal.root}" stroke="${pal.stroke}" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="M8 17 Q16 25 24 17 Z" fill="${pal.fill}" stroke="${pal.stroke}" stroke-width="1.5"/>`;
+        } else if (d >= 6) {
+          // Molar: wide crown + 2-3 roots
+          shapes = `<path d="M6.5 18 L8.5 5.5 C9 3.5 11.5 3.5 12 5.5 L14 13.5 L16 6 C16.5 4 17.5 4 18 6 L19.5 13.5 L21 5.5 C21.5 3.5 23.5 3.5 24 5.5 L25.5 18 Z" fill="${pal.root}" stroke="${pal.stroke}" stroke-width="1.35" stroke-linejoin="round" ${dash}/>
+            <path d="M5 18.5 C5 15.5 9 14.5 16 14.5 C23 14.5 27 15.5 27 18.5 L26.2 26.5 C25.8 30.5 21.5 32 18.5 31 C17 30.4 15 30.4 13.5 31 C10.5 32 6.2 30.5 5.8 26.5 Z" fill="${pal.fill}" stroke="${pal.stroke}" stroke-width="1.45" ${dash}/>
+            <path d="M10.5 24 C13 22.8 19 22.8 21.5 24 M16 19.5 L16 27.5" stroke="${pal.stroke}" stroke-width="0.9" fill="none" opacity="0.45"/>`;
+        } else if (d >= 4) {
+          // Premolar: medium bicuspid crown + 1-2 roots
+          shapes = `<path d="M10 18 L11.5 5.5 C12 3.5 14 3.5 14.5 5.5 L16 13 L17.5 5.5 C18 3.5 20 3.5 20.5 5.5 L22 18 Z" fill="${pal.root}" stroke="${pal.stroke}" stroke-width="1.35" stroke-linejoin="round" ${dash}/>
+            <path d="M7.5 18.5 C7.5 15.5 11 14.5 16 14.5 C21 14.5 24.5 15.5 24.5 18.5 L23.5 26.5 C23 30 19.8 31.8 16 31.8 C12.2 31.8 9 30 8.5 26.5 Z" fill="${pal.fill}" stroke="${pal.stroke}" stroke-width="1.45" ${dash}/>
+            <path d="M11.5 24 Q16 22 20.5 24" stroke="${pal.stroke}" stroke-width="0.9" fill="none" opacity="0.45"/>`;
+        } else if (d === 3) {
+          // Canine: long pointed root + pointed cusp
+          shapes = `<path d="M10.5 18 L14.8 3.5 C15.2 2 16.8 2 17.2 3.5 L21.5 18 Z" fill="${pal.root}" stroke="${pal.stroke}" stroke-width="1.35" stroke-linejoin="round" ${dash}/>
+            <path d="M8.5 18.5 C8.5 15.5 11.5 14.5 16 14.5 C20.5 14.5 23.5 15.5 23.5 18.5 L22.2 26.2 C20.5 30.2 17.8 33 16 33 C14.2 33 11.5 30.2 9.8 26.2 Z" fill="${pal.fill}" stroke="${pal.stroke}" stroke-width="1.45" ${dash}/>`;
+        } else {
+          // Incisor: flat edge crown + slender root
+          shapes = `<path d="M11 18 L14.2 5 C14.7 3.2 17.3 3.2 17.8 5 L21 18 Z" fill="${pal.root}" stroke="${pal.stroke}" stroke-width="1.35" stroke-linejoin="round" ${dash}/>
+            <path d="M8.5 18.5 C8.5 15.5 11.5 14.8 16 14.8 C20.5 14.8 23.5 15.5 23.5 18.5 L22.8 28.5 C22.5 30.8 20.5 31.8 16 31.8 C11.5 31.8 9.5 30.8 9.2 28.5 Z" fill="${pal.fill}" stroke="${pal.stroke}" stroke-width="1.45" ${dash}/>`;
+        }
+        const transform = isUpper ? '' : 'transform="translate(0,36) scale(1,-1)"';
+        return `<svg viewBox="0 0 32 36" class="w-7 h-8 sm:w-8 sm:h-9 shrink-0" ${op}><g ${transform}>${shapes}${pal.extra}</g></svg>`;
+      };
+
+      const renderToothRow = (arr, isLower = false) => arr.map(num => {
         const st = visit?.odontogram?.[num] || 'sehat';
         const m = TOOTH_STATUS_META[st];
-        return `<button type="button" onclick="toggleTooth('${visit.id}', '${num}')" class="tooth-btn w-9 h-10 sm:w-10 sm:h-11 rounded-lg border ${m.bg} ${m.border} ${m.text} flex flex-col items-center justify-center text-[10px] font-bold shrink-0" title="Gigi ${num} — ${m.label}">
-          <span class="w-2 h-2 rounded-full ${m.dot} mb-0.5"></span>${num}
+        const selList = String(state.selectedToothNum || '').split(',').map(s => s.trim()).filter(Boolean);
+        const isSel = selList.includes(String(num));
+        const cls = isSel ? 'ring-2 ring-teal-500 ring-offset-1 bg-teal-50/70 border-teal-400' : 'border-transparent hover:bg-white hover:border-slate-200';
+        const label = `<span class="text-[10px] font-bold leading-none ${isSel ? 'text-teal-700' : (st === 'hilang' ? 'text-slate-400 line-through' : 'text-slate-700')}">${num}</span>`;
+        return `<button type="button" onclick="toggleTooth('${visit.id}', '${num}')" class="tooth-btn w-9 sm:w-10 py-1 px-0.5 rounded-lg border ${cls} flex flex-col items-center justify-center gap-0.5 shrink-0 transition" title="Gigi ${num} — ${m.label} (klik untuk menandai &amp; mengisi nomor gigi)">
+          ${isLower ? label + renderToothSvg(num, st) : renderToothSvg(num, st) + label}
         </button>`;
       }).join('');
 
@@ -2096,9 +2178,9 @@
                 <div class="overflow-x-auto scroll-thin pb-2">
                   <div class="min-w-[660px] flex flex-col items-center gap-2.5 bg-slate-50/70 p-4 rounded-xl border border-slate-200">
                     <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Rahang Atas</div>
-                    <div class="flex items-center gap-1.5">${renderToothRow(upperRight)}<div class="w-px h-10 bg-slate-300 mx-1"></div>${renderToothRow(upperLeft)}</div>
+                    <div class="flex items-center gap-1">${renderToothRow(upperRight, false)}<div class="w-px h-12 bg-slate-300 mx-1"></div>${renderToothRow(upperLeft, false)}</div>
                     <div class="w-full h-px bg-slate-200 my-0.5"></div>
-                    <div class="flex items-center gap-1.5">${renderToothRow(lowerRight)}<div class="w-px h-10 bg-slate-300 mx-1"></div>${renderToothRow(lowerLeft)}</div>
+                    <div class="flex items-center gap-1">${renderToothRow(lowerRight, true)}<div class="w-px h-12 bg-slate-300 mx-1"></div>${renderToothRow(lowerLeft, true)}</div>
                     <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Rahang Bawah</div>
                   </div>
                 </div>
@@ -2113,8 +2195,24 @@
                     <select id="add-srv-id" class="w-full min-w-0 text-xs border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
                       ${SERVICE_MASTER.map(s => `<option value="${s.id}">${s.name} — ${rp(s.price)}</option>`).join('')}
                     </select>
-                    <div class="flex gap-2">
-                      <input id="add-srv-tooth" placeholder="Gigi (46)" class="flex-1 min-w-0 text-xs border border-slate-200 rounded-lg px-2.5 py-2" />
+                    <select id="add-srv-actor" class="w-full min-w-0 text-xs border border-slate-200 rounded-lg px-2.5 py-2 bg-slate-50" title="Pilih pelaksana tindakan (Dokter Gigi / TGM)">
+                      ${(() => {
+                        const actors = (state.users || []).filter(u => u.active !== false && ['dokter', 'perawat', 'owner'].includes(u.role));
+                        const curId = state.currentUser ? state.currentUser.id : '';
+                        if (!actors.length) {
+                          const fallbackName = (state.currentUser && state.currentUser.name) || (ROLE_META[state.currentRole]?.name || 'Dokter');
+                          return `<option value="">${escHtml(fallbackName)}</option>`;
+                        }
+                        return actors.map(u => {
+                          const rLabel = u.role === 'perawat' ? 'TGM' : (u.role === 'owner' ? 'Owner/Dr' : 'Dokter');
+                          const sel = u.id === curId ? 'selected' : '';
+                          return `<option value="${u.id}" ${sel}>Pelaksana: ${escHtml(u.name)} (${rLabel})</option>`;
+                        }).join('');
+                      })()}
+                    </select>
+                    <div class="flex gap-1.5">
+                      <input id="add-srv-tooth" value="${escHtml(state.selectedToothNum || '')}" oninput="state.selectedToothNum=this.value" placeholder="Gigi (mis. 46, 47)" class="flex-1 min-w-0 text-xs border border-slate-200 rounded-lg px-2.5 py-2 font-semibold ${state.selectedToothNum ? 'ring-1 ring-teal-500 border-teal-400 bg-teal-50/40' : ''}" />
+                      ${state.selectedToothNum ? `<button type="button" onclick="clearSelectedTeeth()" class="px-2.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold shrink-0" title="Kosongkan nomor gigi">Reset</button>` : ''}
                       <button type="button" onclick="addTreatment('${visit.id}')" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold px-4 py-2 rounded-lg shrink-0">+ Tambah</button>
                     </div>
                   </div>
@@ -2214,13 +2312,30 @@
         </div>`;
     }
 
+    function clearSelectedTeeth() {
+      state.selectedToothNum = '';
+      renderView();
+    }
+
     function toggleTooth(visitId, toothNum) {
       const v = state.visits.find(x => x.id === visitId);
       if (!v) return;
       if (!v.odontogram) v.odontogram = {};
-      if (state.selectedToothStatus === 'sehat') delete v.odontogram[toothNum];
-      else v.odontogram[toothNum] = state.selectedToothStatus;
+      const numStr = String(toothNum);
+      const prevStatus = v.odontogram[numStr] || 'sehat';
+      const curList = String(state.selectedToothNum || '').split(',').map(s => s.trim()).filter(Boolean);
+      const existsIdx = curList.indexOf(numStr);
+      if (existsIdx >= 0 && prevStatus === state.selectedToothStatus) {
+        curList.splice(existsIdx, 1);
+      } else if (existsIdx < 0) {
+        curList.push(numStr);
+      }
+      state.selectedToothNum = curList.join(', ');
+      if (state.selectedToothStatus === 'sehat') delete v.odontogram[numStr];
+      else v.odontogram[numStr] = state.selectedToothStatus;
       renderView();
+      const inp = document.getElementById('add-srv-tooth');
+      if (inp) inp.value = state.selectedToothNum;
     }
 
     function addTreatment(visitId) {
@@ -2229,10 +2344,14 @@
       const tooth = document.getElementById('add-srv-tooth').value.trim() || 'Umum';
       const srv = SERVICE_MASTER.find(s => s.id === srvId);
       if (!v || !srv) return;
-      const docName = (state.currentUser && state.currentUser.name) ? state.currentUser.name : (ROLE_META[state.currentRole]?.name || 'Dokter');
-      const docId = (state.currentUser && state.currentUser.id) ? state.currentUser.id : '';
-      const actorRole = (state.currentUser && state.currentUser.role) ? state.currentUser.role : (state.currentRole || 'dokter');
+      const actorSel = document.getElementById('add-srv-actor');
+      const pickedId = actorSel ? String(actorSel.value || '') : '';
+      const pickedUser = pickedId ? (state.users || []).find(u => String(u.id) === pickedId) : null;
+      const docName = pickedUser ? pickedUser.name : ((state.currentUser && state.currentUser.name) ? state.currentUser.name : (ROLE_META[state.currentRole]?.name || 'Dokter'));
+      const docId = pickedUser ? pickedUser.id : ((state.currentUser && state.currentUser.id) ? state.currentUser.id : '');
+      const actorRole = pickedUser ? pickedUser.role : ((state.currentUser && state.currentUser.role) ? state.currentUser.role : (state.currentRole || 'dokter'));
       v.treatments.push({ id: srv.id, name: srv.name, tooth, price: srv.price, doctorName: docName, doctorId: docId, actorRole });
+      state.selectedToothNum = '';
       renderView();
       showToast(`${srv.name} ditambahkan ke tindakan.`, 'success');
     }
@@ -2322,7 +2441,7 @@
             </div>
             <div>
               <label class="block font-medium text-slate-600 mb-1">Jasa Racik (Rp)</label>
-              <input id="rck-jasa" type="number" min="0" value="5000" oninput="updateRacikanTotalPreview()" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+              <input id="rck-jasa" type="text" inputmode="numeric" value="${formatRupiahInput(5000)}" oninput="handleRupiahInput(this); updateRacikanTotalPreview()" class="w-full border border-slate-200 rounded-lg px-3 py-2 font-semibold" />
             </div>
           </div>
           <div class="border-t border-slate-100 pt-2.5 space-y-2">
@@ -2380,7 +2499,7 @@
     function updateRacikanTotalPreview() {
       const el = document.getElementById('rck-total-preview');
       if (!el) return;
-      const jasa = Math.max(0, Number(document.getElementById('rck-jasa')?.value) || 0);
+      const jasa = Math.max(0, parseRupiah(document.getElementById('rck-jasa')?.value));
       const sum = racikanCompDraft.reduce((s, r) => {
         const m = MEDICINE_MASTER.find(x => x.id === r.id);
         return s + (m ? (getMedUnitInfo(m).priceUnit * (Number(r.qty) || 0)) : 0);
@@ -2409,7 +2528,7 @@
       const packs = Math.max(1, Number(document.getElementById('rck-packs').value) || 1);
       const unit = document.getElementById('rck-unit').value || 'bungkus';
       const signa = document.getElementById('rck-signa').value.trim();
-      const jasa = Math.max(0, Number(document.getElementById('rck-jasa').value) || 0);
+      const jasa = Math.max(0, parseRupiah(document.getElementById('rck-jasa').value));
       const compSum = validComps.reduce((s, c) => s + (c.price * c.qty), 0);
       const totalPrice = Math.round(compSum + jasa);
       v.medicines.push({
@@ -2549,7 +2668,47 @@
       const byDoctor = Object.values(byDoctorMap).sort((a, b) => b.total - a.total);
       const totalRevenue = rows.reduce((s, r) => s + r.price, 0);
       const totalComm = rows.reduce((s, r) => s + r.comm, 0);
-      return { pctDoc, pctTgm, rows, doctors, byDoctor, totalRevenue, totalComm };
+      const docRows = rows.filter(r => r.actorRole !== 'perawat');
+      const tgmRows = rows.filter(r => r.actorRole === 'perawat');
+      const docComm = docRows.reduce((s, r) => s + r.comm, 0);
+      const tgmComm = tgmRows.reduce((s, r) => s + r.comm, 0);
+      const docCount = docRows.length;
+      const tgmCount = tgmRows.length;
+      return { pctDoc, pctTgm, rows, doctors, byDoctor, totalRevenue, totalComm, docComm, tgmComm, docCount, tgmCount };
+    }
+
+    function downloadExcelOrCsv(filenameBase, sheetName, headers, aoaRows) {
+      if (typeof XLSX !== 'undefined' && XLSX.utils && XLSX.writeFile) {
+        const data = [headers, ...aoaRows];
+        const ws = XLSX.utils.aoa_to_sheet(data);
+        ws['!cols'] = headers.map((h, colIdx) => {
+          let maxLen = String(h || '').length;
+          aoaRows.forEach(r => {
+            const v = r[colIdx] === null || r[colIdx] === undefined ? '' : String(r[colIdx]);
+            if (v.length > maxLen) maxLen = v.length;
+          });
+          return { wch: Math.min(40, Math.max(10, maxLen + 2)) };
+        });
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, String(sheetName || 'Laporan').slice(0, 31));
+        XLSX.writeFile(wb, filenameBase + '.xlsx');
+        showToast('File Excel (.xlsx) berhasil diunduh.', 'success');
+        return 'xlsx';
+      }
+      // Fallback otomatis ke CSV UTF-8 BOM jika sedang offline / SheetJS belum termuat
+      const esc = s => '"' + String(s ?? '').replace(/"/g, '""') + '"';
+      const csv = [headers.map(esc).join(','), ...aoaRows.map(r => r.map(esc).join(','))].join('\n');
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filenameBase + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Mode offline: diunduh sebagai CSV (buka di Excel).', 'info');
+      return 'csv';
     }
 
     function exportCommissionCsv() {
@@ -2558,22 +2717,12 @@
         showToast('Tidak ada data komisi untuk diekspor.', 'error');
         return;
       }
-      const esc = s => '"' + String(s ?? '').replace(/"/g, '""') + '"';
-      const header = ['Tanggal', 'No Invoice', 'Pasien', 'RM', 'Tindakan', 'Gigi', 'Pelaksana', 'Peran', 'Tarif', 'Persen Komisi', 'Nominal Komisi'];
-      const lines = [header.map(esc).join(',')];
-      rows.forEach(r => {
-        lines.push([r.date, r.invoiceId, r.patientName, r.rm, r.treatmentName, r.tooth, r.doctorName, r.roleLabel, r.price, r.pctUsed + '%', r.comm].map(esc).join(','));
-      });
-      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `komisi_tindakan_${TODAY}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      showToast(`Laporan komisi (${rows.length} tindakan) diunduh.`, 'success');
+      const header = ['Tanggal', 'No Invoice', 'Pasien', 'RM', 'Tindakan', 'Gigi', 'Pelaksana', 'Peran', 'Tarif', 'Persen Komisi (%)', 'Nominal Komisi'];
+      const aoaRows = rows.map(r => [
+        r.date, r.invoiceId, r.patientName, r.rm, r.treatmentName, r.tooth,
+        r.doctorName, r.roleLabel, Number(r.price) || 0, Number(r.pctUsed) || 0, Number(r.comm) || 0
+      ]);
+      downloadExcelOrCsv(`komisi_tindakan_${TODAY}`, 'Komisi Tindakan', header, aoaRows);
     }
 
     function renderKasir() {
@@ -2596,10 +2745,17 @@
               </div>
               <div>
                 <div class="text-sm font-bold text-slate-900">Shift Kasir: ${state.shiftOpen ? 'TERBUKA' : 'TERTUTUP'}</div>
-                <div class="text-xs text-slate-500">Kasir Aktif: <strong>${activeCashier}</strong> · Modal Awal: ${rp(state.shiftOpeningCash)}</div>
+                <div class="text-xs text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span>Kasir: <strong>${activeCashier}</strong></span>
+                  <span>·</span>
+                  <span>Kas Awal: <strong class="text-slate-800">${rp(state.shiftOpeningCash)}</strong></span>
+                  <button type="button" onclick="openShiftCashModal()" class="text-[11px] font-semibold text-teal-700 hover:text-teal-800 underline underline-offset-2">Ubah Kas Awal</button>
+                  <span>·</span>
+                  <span>Laci Saat Ini: <strong class="text-emerald-700">${rp((Number(state.shiftOpeningCash) || 0) + state.invoices.filter(i => String(i.date || '').slice(0,10) === TODAY && i.method === 'Tunai').reduce((s, i) => s + (Number(i.total) || 0), 0))}</strong></span>
+                </div>
               </div>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <button onclick="state.cashierTab='siap_bayar'; renderView()" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${state.cashierTab==='siap_bayar'?'bg-teal-50 text-teal-700 border border-teal-200':'bg-slate-100 text-slate-600'}">Siap Bayar (${pending.length})</button>
               <button onclick="state.cashierTab='riwayat'; renderView()" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${state.cashierTab==='riwayat'?'bg-teal-50 text-teal-700 border border-teal-200':'bg-slate-100 text-slate-600'}">Riwayat (${state.invoices.length})</button>
               <button onclick="state.cashierTab='komisi'; renderView()" class="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 ${state.cashierTab==='komisi'?'bg-teal-50 text-teal-700 border border-teal-200':'bg-slate-100 text-slate-600'}">Komisi${getTierRules().komisi ? '' : ' <span class="text-[9px] px-1 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">PRO</span>'}</button>
@@ -2649,7 +2805,7 @@
             <div class="bg-white rounded-2xl border border-dashed border-amber-300 p-8 text-center shadow-sm space-y-2.5">
               <div class="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto"><i data-lucide="lock" class="w-5 h-5"></i></div>
               <h3 class="text-sm font-bold text-slate-900">Laporan Komisi Dokter & Perawat Gigi / TGM</h3>
-              <p class="text-xs text-slate-500 max-w-md mx-auto">Fitur perhitungan komisi otomatis terpisah (Dokter Gigi & TGM), filter periode/pelaksana, dan Export CSV tersedia pada paket <strong>Professional</strong>.</p>
+              <p class="text-xs text-slate-500 max-w-md mx-auto">Fitur perhitungan komisi otomatis terpisah (Dokter Gigi & TGM), filter periode/pelaksana, dan Export Excel tersedia pada paket <strong>Professional</strong>.</p>
               <div class="text-[11px] font-semibold text-amber-700">Paket aktif saat ini: ${getTierRules().label}</div>
             </div>
           ` : (() => {
@@ -2683,22 +2839,30 @@
                     </div>
                   </div>
                   <button type="button" onclick="exportCommissionCsv()" class="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition">
-                    <i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i> Export Excel
                   </button>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
                   <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
                     <div class="text-xs text-slate-500 font-medium">Tindakan Lunas</div>
                     <div class="text-2xl font-bold text-slate-900 mt-1">${c.rows.length}</div>
+                    <div class="text-[11px] text-slate-400 mt-0.5">${c.docCount} Dokter · ${c.tgmCount} TGM</div>
                   </div>
                   <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
                     <div class="text-xs text-slate-500 font-medium">Omzet Tindakan</div>
                     <div class="text-2xl font-bold text-slate-900 mt-1">${rp(c.totalRevenue)}</div>
+                    <div class="text-[11px] text-slate-400 mt-0.5">Total komisi: ${rp(c.totalComm)}</div>
                   </div>
-                  <div class="bg-white rounded-2xl border border-teal-200 bg-teal-50/40 p-4 shadow-sm">
-                    <div class="text-xs text-teal-700 font-medium">Total Komisi (Dr ${c.pctDoc}% · TGM ${c.pctTgm}%)</div>
-                    <div class="text-2xl font-bold text-teal-700 mt-1">${rp(c.totalComm)}</div>
+                  <div class="rounded-2xl border border-teal-200 bg-teal-50/50 p-4 shadow-sm">
+                    <div class="text-xs text-teal-700 font-medium">Komisi Dokter Gigi (${c.pctDoc}%)</div>
+                    <div class="text-2xl font-bold text-teal-700 mt-1">${rp(c.docComm)}</div>
+                    <div class="text-[11px] text-teal-600/80 mt-0.5">${c.docCount} tindakan</div>
+                  </div>
+                  <div class="rounded-2xl border border-sky-200 bg-sky-50/60 p-4 shadow-sm">
+                    <div class="text-xs text-sky-700 font-medium">Komisi TGM (${c.pctTgm}%)</div>
+                    <div class="text-2xl font-bold text-sky-700 mt-1">${rp(c.tgmComm)}</div>
+                    <div class="text-[11px] text-sky-600/80 mt-0.5">${c.tgmCount} tindakan</div>
                   </div>
                 </div>
 
@@ -2812,7 +2976,7 @@
                       </div>
                       <div>
                         <label class="block text-[11px] font-medium text-slate-500 mb-1">Uang Diterima (Rp)</label>
-                        <input id="pay-amount" type="number" value="${totals.grandTotal}" oninput="calcChange(${totals.grandTotal})" class="w-full text-xs border border-slate-200 rounded-lg px-2.5 py-2 font-semibold" />
+                        <input id="pay-amount" type="text" inputmode="numeric" value="${formatRupiahInput(totals.grandTotal)}" oninput="handleRupiahInput(this); calcChange(${totals.grandTotal})" class="w-full text-xs border border-slate-200 rounded-lg px-2.5 py-2 font-semibold" />
                       </div>
                       <div>
                         <label class="block text-[11px] font-medium text-slate-500 mb-1">Kembalian</label>
@@ -2831,20 +2995,62 @@
     }
 
     function calcChange(total) {
-      const amt = Number(document.getElementById('pay-amount')?.value || 0);
+      const amt = parseRupiah(document.getElementById('pay-amount')?.value || 0);
       const el = document.getElementById('pay-change');
       if (el) el.textContent = rp(Math.max(0, amt - total));
     }
 
-    function toggleCashierShift() {
-      state.shiftOpen = !state.shiftOpen;
-      if (state.shiftOpen) {
+    function openShiftCashModal(openAfter = false) {
+      const cur = Number(state.shiftOpeningCash) || 0;
+      const isOpening = openAfter || !state.shiftOpen;
+      const title = isOpening ? 'Buka Shift & Uang Kas Awal' : 'Ubah Uang Kas Awal (Modal Kembalian)';
+      const bodyHtml = `
+        <form id="shift-cash-form" onsubmit="submitShiftOpeningCash(event, ${isOpening ? 'true' : 'false'})" class="space-y-4">
+          <p class="text-xs text-slate-500">Masukkan nominal uang tunai awal di laci kasir untuk keperluan kembalian pasien.</p>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Uang Kas Awal (Rp)</label>
+            <input id="shift-opening-cash-input" type="text" inputmode="numeric" required value="${formatRupiahInput(cur)}" oninput="handleRupiahInput(this)" placeholder="300.000" class="w-full text-sm font-bold border border-slate-200 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-teal-500 outline-none" />
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px]">
+            ${[100000, 200000, 300000, 500000].map(v => `<button type="button" onclick="const el=document.getElementById('shift-opening-cash-input'); if(el){el.value='${formatRupiahInput(v)}'; el.focus();}" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-teal-50 hover:text-teal-700 font-semibold border border-slate-200">${rp(v)}</button>`).join('')}
+          </div>
+        </form>`;
+      const footerHtml = `
+        <button type="button" onclick="closeModal()" class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600">Batal</button>
+        <button type="button" onclick="submitShiftOpeningCash(null, ${isOpening ? 'true' : 'false'})" class="px-4 py-2 rounded-lg text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white">${isOpening ? 'Buka Shift &amp; Simpan' : 'Simpan Kas Awal'}</button>`;
+      openModal(title, bodyHtml, footerHtml, 'max-w-md');
+    }
+
+    function submitShiftOpeningCash(e, shouldOpen) {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      const val = parseRupiah(document.getElementById('shift-opening-cash-input')?.value);
+      state.shiftOpeningCash = Math.max(0, val);
+      if (shouldOpen) {
+        state.shiftOpen = true;
         state.shiftOpenedAt = new Date().toTimeString().slice(0, 5);
-        showToast('Shift kasir dibuka. Transaksi pembayaran aktif.', 'success');
+        showToast(`Shift dibuka dengan kas awal ${rp(state.shiftOpeningCash)}.`, 'success');
       } else {
-        showToast('Shift kasir ditutup. Pembayaran sementara dikunci.', 'warning');
+        showToast(`Uang kas awal diperbarui menjadi ${rp(state.shiftOpeningCash)}.`, 'success');
       }
-      apiPost('toggleShift', { shiftOpen: state.shiftOpen });
+      apiPost('toggleShift', { shiftOpen: state.shiftOpen, openingCash: state.shiftOpeningCash });
+      saveLocalSnapshot();
+      closeModal();
+      renderSidebar();
+      renderView();
+    }
+
+    function toggleCashierShift() {
+      if (!state.shiftOpen) {
+        openShiftCashModal(true);
+        return;
+      }
+      state.shiftOpen = false;
+      const cashToday = state.invoices
+        .filter(i => String(i.date || '').slice(0, 10) === TODAY && i.method === 'Tunai')
+        .reduce((s, i) => s + (Number(i.total) || 0), 0);
+      showToast(`Shift kasir ditutup. Total kas laci: ${rp((Number(state.shiftOpeningCash) || 0) + cashToday)} (Awal ${rp(state.shiftOpeningCash)} + Tunai ${rp(cashToday)}).`, 'warning');
+      apiPost('toggleShift', { shiftOpen: false, openingCash: state.shiftOpeningCash });
+      saveLocalSnapshot();
       renderSidebar();
       renderView();
     }
@@ -2856,7 +3062,7 @@
       const p = getPatient(visit.patientId);
       const totals = calcVisitTotals(visit);
       const method = document.getElementById('pay-method').value;
-      const paidAmount = Number(document.getElementById('pay-amount').value || 0);
+      const paidAmount = parseRupiah(document.getElementById('pay-amount').value || 0);
       if (method === 'Tunai' && paidAmount < totals.grandTotal) {
         showToast('Nominal uang diterima kurang dari total tagihan.', 'warning');
         return;
@@ -3108,7 +3314,7 @@
                                         <span class="font-bold ${qty <= 0 ? 'text-slate-400' : 'text-slate-800'} mr-1">${qty} ${b.unit || g.unit}</span>
                                         <button type="button" onclick="adjustStock('${b.id}', -1)" class="w-6 h-6 rounded bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">-</button>
                                         <button type="button" onclick="adjustStock('${b.id}', 5)" class="px-1.5 h-6 rounded bg-teal-50 hover:bg-teal-100 text-teal-700 font-semibold">+5</button>
-                                        <button type="button" onclick="openRestockModal('${b.id}')" class="px-1.5 h-6 rounded bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-semibold">Restok</button>
+                                        <button type="button" onclick="openRestockModal('${b.id}')" class="px-1.5 h-6 rounded bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-semibold">Restok</button><button type="button" onclick="deleteStockItem('${b.id}')" class="w-6 h-6 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 inline-flex items-center justify-center" title="Hapus batch ini"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
                                       </div>
                                     </div>`;
                                 }).join('')}</div>`}
@@ -3185,7 +3391,7 @@
                                     <div class="flex items-center gap-1">
                                       <button type="button" onclick="adjustStock('${b.id}', -1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 text-xs">-</button>
                                       <button type="button" onclick="adjustStock('${b.id}', 5)" class="px-2 h-7 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 font-semibold text-xs">+5</button>
-                                      <button type="button" onclick="openRestockModal('${b.id}')" class="px-2.5 h-7 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-semibold text-[11px]">Restok</button>
+                                      <button type="button" onclick="openRestockModal('${b.id}')" class="px-2.5 h-7 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-semibold text-[11px]">Restok</button><button type="button" onclick="deleteStockItem('${b.id}')" class="w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 inline-flex items-center justify-center" title="Hapus batch ini"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
                                     </div>
                                   </div>
                                 </div>`;
@@ -3208,6 +3414,36 @@
       renderView();
       apiPost('adjustStock', { invId: item.id, delta: d, reason: 'Penyesuaian Manual' });
       showToast(`Stok ${item.name} diperbarui menjadi ${item.qty} ${item.unit}.`, 'success');
+    }
+
+    function deleteStockItem(id) {
+      const item = state.inventory.find(i => String(i.id) === String(id));
+      if (!item) return;
+      const batchTxt = item.batch ? ` (Batch ${escHtml(item.batch)})` : '';
+      const safeId = String(item.id).replace(/'/g, "\\'");
+      openModal(
+        'Hapus Stok Bahan & Obat',
+        `<div class="space-y-2 text-xs text-slate-600">
+          <p>Yakin ingin menghapus stok <strong class="text-slate-900">${escHtml(item.name)}</strong>${batchTxt}?</p>
+          <p class="text-[11px] text-rose-600 bg-rose-50 border border-rose-100 rounded-lg px-3 py-2">Sisa stok batch ini: <strong>${Number(item.qty) || 0} ${escHtml(item.unit || '')}</strong>. Tindakan ini tidak dapat dibatalkan.</p>
+        </div>`,
+        `<button type="button" onclick="closeModal()" class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600">Batal</button>
+         <button type="button" onclick="confirmDeleteStockItem('${safeId}')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white">Ya, Hapus Stok</button>`,
+        'max-w-sm'
+      );
+    }
+
+    function confirmDeleteStockItem(id) {
+      const item = state.inventory.find(i => String(i.id) === String(id));
+      if (!item) { closeModal(); return; }
+      const batchTxt = item.batch ? ` (Batch ${item.batch})` : '';
+      state.inventory = state.inventory.filter(i => String(i.id) !== String(id));
+      closeModal();
+      saveLocalSnapshot();
+      renderSidebar();
+      renderView();
+      apiPost('deleteStock', { invId: item.id });
+      showToast(`Stok ${item.name}${batchTxt} berhasil dihapus.`, 'warning');
     }
 
     function resolveInvIdByName(name) {
@@ -3617,7 +3853,7 @@
           </div>
           <div>
             <label class="block font-medium text-slate-600 mb-1">Tarif / Harga (Rp) *</label>
-            <input id="mst-price" type="number" required value="${ex ? ex.price : 50000}" class="w-full border border-slate-200 rounded-lg px-3 py-2" />
+            <input id="mst-price" type="text" inputmode="numeric" required value="${formatRupiahInput(ex ? ex.price : 50000)}" oninput="handleRupiahInput(this)" class="w-full border border-slate-200 rounded-lg px-3 py-2 font-semibold" />
           </div>
           ${type === 'lab' ? `
             <div class="grid grid-cols-3 gap-2">
@@ -3655,7 +3891,7 @@
               </div>
               <div>
                 <label class="block font-medium text-slate-600 mb-1">Harga Ecer (Rp)</label>
-                <input id="mst-price-unit" type="number" min="0" value="${ex ? (ex.priceUnit || '') : ''}" placeholder="Otomatis" class="w-full border border-slate-200 rounded-lg px-2.5 py-2" />
+                <input id="mst-price-unit" type="text" inputmode="numeric" value="${ex && ex.priceUnit ? formatRupiahInput(ex.priceUnit) : ''}" oninput="handleRupiahInput(this)" placeholder="Otomatis" class="w-full border border-slate-200 rounded-lg px-2.5 py-2 font-semibold" />
               </div>
             </div>
             <p class="text-[10px] text-slate-500">Isi <strong>1</strong> pada kolom <em>Isi / Strip</em> untuk obat non-strip (mis. botol/tube). Kosongkan Harga Ecer agar dihitung otomatis dari Harga ÷ Isi/Strip.</p>
@@ -3671,7 +3907,7 @@
     function submitMasterItem(e, type, existingId) {
       e.preventDefault();
       const name = document.getElementById('mst-name').value.trim();
-      const price = Number(document.getElementById('mst-price').value) || 0;
+      const price = parseRupiah(document.getElementById('mst-price').value);
       let item;
       const list = type === 'service' ? SERVICE_MASTER : (type === 'lab' ? LAB_MASTER : MEDICINE_MASTER);
       if (type === 'service') {
@@ -3689,7 +3925,7 @@
       } else {
         const unitLabel = (document.getElementById('mst-unit-label')?.value || 'tablet').trim() || 'tablet';
         const qtyPerStrip = Math.max(1, Number(document.getElementById('mst-qty-per-strip')?.value) || 1);
-        const rawUnitPrice = Number(document.getElementById('mst-price-unit')?.value) || 0;
+        const rawUnitPrice = parseRupiah(document.getElementById('mst-price-unit')?.value);
         item = {
           id: existingId || ('MED' + Date.now()), name, price,
           invId: (document.getElementById('mst-inv-id')?.value || '').trim() || null,
@@ -3720,28 +3956,19 @@
     }
 
     function exportReportCsv() {
+      if (!state.invoices || !state.invoices.length) {
+        showToast('Tidak ada data transaksi untuk diekspor.', 'error');
+        return;
+      }
       const headers = ['No Struk', 'Tanggal', 'Jam', 'Pasien', 'No RM', 'Kasir', 'Metode', 'Tindakan Gigi', 'Lab Kimia', 'Obat', 'Total'];
-      const rows = state.invoices.map(i => [
-        i.id, i.date, i.time, '"' + (i.patientName || '').replace(/"/g, '""') + '"', i.rm,
-        '"' + (i.cashier || '').replace(/"/g, '""') + '"', i.method,
-        i.dentalTotal, i.labTotal, i.medTotal, i.total
+      const aoaRows = state.invoices.map(i => [
+        i.id, i.date, i.time, i.patientName || '', i.rm || '',
+        i.cashier || '', i.method || '',
+        Number(i.dentalTotal) || 0, Number(i.labTotal) || 0, Number(i.medTotal) || 0, Number(i.total) || 0
       ]);
-      const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `laporan_keuangan_${TODAY}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      showToast('Laporan keuangan CSV berhasil diunduh.', 'success');
+      downloadExcelOrCsv(`laporan_keuangan_${TODAY}`, 'Laporan Keuangan', headers, aoaRows);
     }
 
-    // =========================================================================
-    // 7. MANAJEMEN AKUN & MATRIKS RBAC
-    // =========================================================================
     function renderAkun() {
       const roles = ['owner', 'kasir', 'perawat', 'dokter'];
       return `
@@ -3965,12 +4192,21 @@
       const sel = document.getElementById('archive-days-select');
       const days = Number((sel && sel.value) || 365);
       const label = days === 730 ? '2 tahun' : (days === 180 ? '6 bulan' : '1 tahun');
-      if (!confirm(`Arsipkan seluruh data yang lebih dari ${label} ke tab tahunan?
+      openModal(
+        'Konfirmasi Arsip Database',
+        `<div class="space-y-2 text-xs text-slate-600">
+          <p>Arsipkan seluruh data lunas yang lebih lama dari <strong class="text-slate-900">${label}</strong> ke tab tahunan?</p>
+          <p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">Kunjungan yang belum lunas <strong>TIDAK</strong> akan dipindahkan. Sebaiknya dijalankan di luar jam sibuk klinik.</p>
+        </div>`,
+        `<button type="button" onclick="closeModal()" class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600">Batal</button>
+         <button type="button" onclick="confirmArchiveOldData(${days})" class="px-4 py-2 rounded-lg text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white">Ya, Arsipkan</button>`,
+        'max-w-sm'
+      );
+    }
 
-Kunjungan yang belum lunas TIDAK akan dipindahkan.
-Sebaiknya dijalankan di luar jam sibuk klinik.`)) {
-        return;
-      }
+    async function confirmArchiveOldData(days) {
+      closeModal();
+      const label = days === 730 ? '2 tahun' : (days === 180 ? '6 bulan' : '1 tahun');
       if (!getApiUrl()) {
         showToast('Mode Demo: fitur arsip aktif saat terhubung ke Google Sheets live.', 'info');
         return;
@@ -4077,8 +4313,24 @@ Sebaiknya dijalankan di luar jam sibuk klinik.`)) {
         showToast('Tidak dapat menghapus satu-satunya akun Owner aktif.', 'warning');
         return;
       }
-      if (!confirm(`Hapus akun staf "${u.name}" (${u.username || u.role}) secara permanen?`)) return;
-      state.users = state.users.filter(x => x.id !== id);
+      const safeId = String(u.id).replace(/'/g, "\\'");
+      openModal(
+        'Hapus Akun Staf',
+        `<div class="space-y-2 text-xs text-slate-600">
+          <p>Hapus akun staf <strong class="text-slate-900">${escHtml(u.name)}</strong> (${escHtml(u.username || u.role)}) secara permanen?</p>
+          <p class="text-[11px] text-rose-600 bg-rose-50 border border-rose-100 rounded-lg px-3 py-2">Akun yang dihapus tidak dapat login kembali.</p>
+        </div>`,
+        `<button type="button" onclick="closeModal()" class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600">Batal</button>
+         <button type="button" onclick="confirmDeleteUser('${safeId}')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white">Ya, Hapus Akun</button>`,
+        'max-w-sm'
+      );
+    }
+
+    function confirmDeleteUser(id) {
+      const u = state.users.find(x => String(x.id) === String(id));
+      if (!u) { closeModal(); return; }
+      state.users = state.users.filter(x => String(x.id) !== String(id));
+      closeModal();
       renderView();
       apiPost('deleteUser', { userId: id });
       showToast(`Akun ${u.name} dihapus.`, 'success');
@@ -4372,6 +4624,12 @@ Sebaiknya dijalankan di luar jam sibuk klinik.`)) {
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
+      const apiUrlEarly = getApiUrl();
+      const hintEl = document.getElementById('login-demo-hint');
+      if (hintEl) hintEl.classList.toggle('hidden', Boolean(apiUrlEarly));
+      if (apiUrlEarly) {
+        loadLocalSnapshot();
+      }
       updateApiBadge();
       applyClinicBranding();
       const dtEl = document.getElementById('today-date-label');
@@ -4395,6 +4653,7 @@ Sebaiknya dijalankan di luar jam sibuk klinik.`)) {
           if (pub && pub.ok && pub.clinic) {
             state.clinic = { ...state.clinic, ...pub.clinic };
             applyClinicBranding();
+            saveLocalSnapshot();
           }
         } catch (err) {}
         document.getElementById('login-demo-hint').classList.add('hidden');
